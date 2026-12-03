@@ -51,6 +51,16 @@ export function QueueInspector({ node }: { node: QueueNode }) {
         <Button variant="primary" block disabled={!!modifyDenied} onClick={() => void commands.queue.publish(queue)}>
           {t('inspector.publishMessage')}
         </Button>
+        {/* Em DLQs, reprocessar é a ação principal. */}
+        <Button
+          variant={role === 'deadLetter' ? 'success' : 'secondary'}
+          block
+          disabled={!!destroyDenied || queue.ready === 0}
+          title={destroyDenied ?? undefined}
+          onClick={() => void commands.queue.moveMessages(queue)}
+        >
+          {t('move.button')}
+        </Button>
         <Button block disabled={!!destroyDenied} onClick={() => void commands.queue.purge(queue.name)}>
           {t('inspector.purge')}
         </Button>

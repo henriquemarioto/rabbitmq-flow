@@ -1,3 +1,4 @@
+import type { MoveResult } from '@/domain/broker';
 import type { Layout } from '@/domain/layout';
 import type {
   BindingInput,
@@ -5,6 +6,7 @@ import type {
   ConsumerCreateInput,
   ConsumerPatchInput,
   CreateQueueInput,
+  MoveMessagesInput,
   DeadLetterInput,
   ExchangeInput,
   ProducerCreateInput,
@@ -46,6 +48,8 @@ export const playgroundApi = {
     create: (input: CreateQueueInput) => request<Ok>('POST', '/queues', input),
     delete: (name: string, confirm: string) => request<Ok>('DELETE', `/queues/${seg(name)}?confirm=${seg(confirm)}`),
     purge: (name: string, confirm: string) => request<Ok>('POST', `/queues/${seg(name)}/purge?confirm=${seg(confirm)}`),
+    move: (name: string, confirm: string, input: MoveMessagesInput) =>
+      request<MoveResult>('POST', `/queues/${seg(name)}/move?confirm=${seg(confirm)}`, input),
     peek: (name: string, count = 10) => request<PeekedMessage[]>('GET', `/queues/${seg(name)}/messages?count=${count}`),
     publish: (name: string, input: PublishToQueueInput) => request<Ok>('POST', `/queues/${seg(name)}/publish`, input),
     setDeadLetter: (name: string, input: DeadLetterInput) => request<Ok>('PUT', `/queues/${seg(name)}/dead-letter`, input),

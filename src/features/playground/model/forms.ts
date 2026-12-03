@@ -1,4 +1,4 @@
-import type { Exchange, ExchangeType } from '@/domain/broker';
+import { MOVE_LIMIT, type Exchange, type ExchangeType } from '@/domain/broker';
 import { DEFAULT_PRODUCER_PAYLOAD, PRODUCER_RATE } from '@/domain/simulation';
 import { msg, raw } from '@/i18n';
 import type { FieldSpec } from './form-spec';
@@ -142,3 +142,27 @@ export const publishToExchangeForm = (type: ExchangeType): FieldSpec[] => [
   { name: 'payload', label: 'form.payload', type: 'textarea', default: SAMPLE_PAYLOAD },
   { name: 'count', label: 'form.count', type: 'number', min: 1, max: 1000, default: '1' },
 ];
+
+/** Mover mensagens: para a fila de origem (x-death) ou para outra fila. */
+export const moveMessagesForm = (queues: readonly string[]): FieldSpec[] => [
+  {
+    name: 'target',
+    label: 'move.mode',
+    type: 'select',
+    default: 'original',
+    options: [
+      { value: 'original', label: msg('move.modeOriginal') },
+      { value: 'queue', label: msg('move.modeQueue') },
+    ],
+  },
+  {
+    name: 'queue',
+    label: 'move.queue',
+    type: 'select',
+    options: queues.map((name) => ({ value: name, label: raw(name) })),
+    default: queues[0] ?? '',
+    show: (v) => v.target === 'queue',
+  },
+  { name: 'max', label: 'move.max', type: 'number', min: MOVE_LIMIT.min, max: MOVE_LIMIT.max, default: '100' },
+];
+

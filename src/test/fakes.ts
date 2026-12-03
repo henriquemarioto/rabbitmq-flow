@@ -75,6 +75,7 @@ export function fakeBus(overrides: Partial<MessageBus> = {}): MessageBus & { pub
     },
     consume: async () => ({ isOpen: true, close: async () => undefined }),
     inspectQueues: async () => ({}),
+    moveMessages: async () => ({ moved: 0, skipped: 0, returned: 0 }),
     close: async () => undefined,
     ...overrides,
   };

@@ -1,15 +1,16 @@
 import crypto from 'node:crypto';
-import amqp, { type Channel, type ChannelModel, type ConfirmChannel, type ConsumeMessage, type Options } from 'amqplib';
+import amqp, { type Channel, type ChannelModel, type ConfirmChannel, type ConsumeMessage, type GetMessage, type Options } from 'amqplib';
 import type {
   ConsumeOptions,
   Delivery,
   LiveQueueStats,
   MessageBus,
+  MoveOptions,
   MessageBusListener,
   Subscription,
   SubscriptionHandlers,
 } from '@/application/ports';
-import { readDeaths, type OutgoingMessage } from '@/domain/broker';
+import { MOVED_FROM_HEADER, readDeaths, type MoveResult, type OutgoingMessage } from '@/domain/broker';
 import { previewPayload } from '@/domain/events/app-event';
 
 const RETRY_DELAY_MS = 2000;
@@ -104,6 +105,57 @@ export class AmqpMessageBus implements MessageBus {
       this.inspectChannel = null;
       return {};
     }
+  }
+
+  async moveMessages(source: string, options: MoveOptions): Promise<MoveResult> {
+    const connection = await this.ensureConnection();
+    // Canal próprio: os `return` de mensagens sem rota precisam ser associados a esta operação.
+    const channel = await connection.createConfirmChannel();
+    let channelError: Error | null = null;
+    channel.on('error', (error: Error) => (channelError = error));
+    // Uma publicação por vez (aguardando o confirm): um `return` sempre se refere à mensagem atual.
+    let wasReturned = false;
+    channel.on('return', () => (wasReturned = true));
+
+    const result: MoveResult = { moved: 0, skipped: 0, returned: 0 };
+    // Mensagens que ficam na origem: devolvidas só no fim, senão o próximo get as leria de novo.
+    const keep: GetMessage[] = [];
+    try {
+      for (let i = 0; i < options.max; i++) {
+        const msg = await channel.get(source, { noAck: false });
+        if (msg === false) break;
+        const destination = options.destination({ deaths: readDeaths(msg.properties.headers) });
+        if (!destination) {
+          keep.push(msg);
+          result.skipped++;
+          continue;
+        }
+        wasReturned = false;
+        // O broker envia o basic.return antes do confirm: ao confirmar, já sabemos se voltou.
+        await new Promise<void>((resolve, reject) => {
+          channel.publish('', destination, msg.content, movedProperties(msg, source), (error) => (error ? reject(error) : resolve()));
+        });
+        if (wasReturned) {
+          keep.push(msg);
+          result.returned++;
+          continue;
+        }
+        channel.ack(msg);
+        result.moved++;
+      }
+    } catch (error) {
+      throw channelError ?? error;
+    } finally {
+      for (const msg of keep) {
+        try {
+          channel.nack(msg, false, true);
+        } catch {
+          // canal fechado: o broker já devolveu as mensagens sem ack à origem
+        }
+      }
+      await channel.close().catch(() => undefined);
+    }
+    return result;
   }
 
   // ------------------------------------------------------------------ conexão
@@ -217,3 +269,28 @@ function toDelivery(channel: Channel, msg: ConsumeMessage): Delivery {
     nack: (requeue) => channel.nack(msg, false, requeue),
   };
 }
+
+/**
+ * Propriedades da mensagem movida: preserva as originais (headers, id, tipo, prioridade...),
+ * descarta `expiration` (senão a mensagem expiraria de novo) e marca a origem.
+ */
+function movedProperties(msg: GetMessage, source: string): Options.Publish {
+  const p = msg.properties;
+  const defined = <T>(value: T | undefined | null) => (value === undefined || value === null ? undefined : value);
+  return {
+    mandatory: true,
+    persistent: p.deliveryMode === 2,
+    contentType: defined(p.contentType),
+    contentEncoding: defined(p.contentEncoding),
+    priority: defined(p.priority),
+    correlationId: defined(p.correlationId),
+    replyTo: defined(p.replyTo),
+    messageId: defined(p.messageId),
+    timestamp: defined(p.timestamp),
+    type: defined(p.type),
+    appId: defined(p.appId),
+    userId: undefined, // o broker valida user-id contra o usuário da conexão
+    headers: { ...(p.headers ?? {}), [MOVED_FROM_HEADER]: source },
+  };
+}
+

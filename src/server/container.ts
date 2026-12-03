@@ -3,6 +3,7 @@ import { AccessGuard } from '@/application/access/access-guard';
 import { BindingService } from '@/application/broker/binding-service';
 import { BrokerReset } from '@/application/broker/broker-reset';
 import { ExchangeService } from '@/application/broker/exchange-service';
+import { MessageMover } from '@/application/broker/message-mover';
 import { QueueService } from '@/application/broker/queue-service';
 import { LayoutService } from '@/application/layout/layout-service';
 import { ApplicationLifecycle } from '@/application/lifecycle';
@@ -37,6 +38,7 @@ export interface Container {
   events: EventLog;
   exchanges: ExchangeService;
   queues: QueueService;
+  mover: MessageMover;
   bindings: BindingService;
   publisher: MessagePublisher;
   producers: ProducerService;
@@ -83,6 +85,7 @@ function createContainer(): Container {
   const exchanges = new ExchangeService(admin, guard, events);
   const bindings = new BindingService(admin, guard, events);
   const queues = new QueueService(admin, guard, exchanges, bindings, events, [producers]);
+  const mover = new MessageMover(bus, admin, guard, events);
   const layout = new LayoutService(store.layout);
 
   const topology = new GetTopology({
@@ -105,7 +108,7 @@ function createContainer(): Container {
     await Promise.all([bus.close(), audit.flush()]);
   };
 
-  return { config, guard, shutdown, flushState, admin, bus, audit, events, exchanges, queues, bindings, publisher, producers, consumers, layout, topology, scenarios, lifecycle };
+  return { config, guard, shutdown, flushState, admin, bus, audit, events, exchanges, queues, mover, bindings, publisher, producers, consumers, layout, topology, scenarios, lifecycle };
 }
 
 /**

@@ -113,7 +113,7 @@ function toErrorResponse(error: unknown, locale: Locale): Response {
     // Mensagens próprias dos schemas são chaves de tradução; as do zod já vêm em inglês.
     const text = (m: string) => (isMessageKey(m) ? translate(locale, m) : m);
     const message = error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${text(i.message)}` : text(i.message))).join('; ');
-    return json({ error: message, details: z.flattenError(error) }, 400);
+    return json({ error: message, details: z.flattenError(error, (issue) => text(issue.message)) }, 400);
   }
   if (isAppError(error)) return json({ error: format(locale, error.detail) }, STATUS_BY_CODE[error.code]);
   // Erros inesperados podem carregar detalhes internos: o cliente recebe uma mensagem genérica.

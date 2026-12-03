@@ -1,6 +1,6 @@
 /** Schemas de entrada da API, compartilhados: o servidor valida com eles e o cliente usa seus tipos. */
 import { z } from 'zod';
-import { DESTINATION_TYPES, EXCHANGE_TYPES, QUEUE_OVERFLOW_POLICIES, QUEUE_TYPES, type QueueSpec } from '@/domain/broker';
+import { DESTINATION_TYPES, EXCHANGE_TYPES, MOVE_LIMIT, QUEUE_OVERFLOW_POLICIES, QUEUE_TYPES, type QueueSpec } from '@/domain/broker';
 import { NODE_KINDS } from '@/domain/layout';
 import { FAIL_ACTIONS, PRODUCER_TARGET_TYPES } from '@/domain/simulation';
 
@@ -130,6 +130,14 @@ export const eventsQuerySchema = z.object({ after: z.coerce.number().int().min(0
 export const peekQuerySchema = z.object({ count: z.coerce.number().int().default(10) });
 /** Operações destrutivas (apagar, purge) exigem repetir o nome do recurso. */
 export const confirmQuerySchema = z.object({ confirm: z.string().optional() });
+
+export const moveMessagesSchema = z
+  .object({
+    target: z.enum(['original', 'queue']).default('original'),
+    queue: z.string().trim().optional(),
+    max: z.coerce.number().int().min(MOVE_LIMIT.min).max(MOVE_LIMIT.max).default(100),
+  })
+  .refine((v) => v.target !== 'queue' || !!v.queue, { message: 'validation.nameRequired', path: ['queue'] });
 export const topologyQuerySchema = z.object({
   system: z.enum(['0', '1']).default('0'),
   /** Busca: termos separados por vírgula (glob com `*`/`?` ou trecho do nome). */
@@ -150,3 +158,4 @@ export type ProducerCreateInput = z.input<typeof producerCreateSchema>;
 export type ProducerPatchInput = z.input<typeof producerPatchSchema>;
 export type ConsumerCreateInput = z.input<typeof consumerCreateSchema>;
 export type ConsumerPatchInput = z.input<typeof consumerPatchSchema>;
+export type MoveMessagesInput = z.input<typeof moveMessagesSchema>;

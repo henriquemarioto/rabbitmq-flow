@@ -27,6 +27,7 @@ export interface EntityCommands {
     publish(queue: Queue): Promise<void>;
     createDeadLetterQueue(name: string): Promise<void>;
     removeDeadLetter(name: string): Promise<void>;
+    moveMessages(queue: Queue): Promise<void>;
   };
   exchange: {
     publish(exchange: Exchange): Promise<void>;

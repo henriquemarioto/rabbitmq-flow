@@ -1,4 +1,4 @@
-import type { DeathRecord, MessageHeaders, OutgoingMessage } from '@/domain/broker';
+import type { DeathRecord, MessageHeaders, MoveResult, OutgoingMessage } from '@/domain/broker';
 
 export interface Delivery {
   payload: string;
@@ -57,5 +57,17 @@ export interface MessageBus {
   consume(queue: string, options: ConsumeOptions, handlers: SubscriptionHandlers): Promise<Subscription>;
   /** Contagem instantânea (a Management API só atualiza a cada poucos segundos). */
   inspectQueues(names: readonly string[]): Promise<Record<string, LiveQueueStats>>;
+  /**
+   * Move até `max` mensagens de `source`: cada uma é publicada (mandatory + confirm) na fila escolhida
+   * por `destination` e só então removida da origem. As que não têm destino ou voltam do broker
+   * são devolvidas à origem no fim (sem reprocessá-las na mesma chamada).
+   */
+  moveMessages(source: string, options: MoveOptions): Promise<MoveResult>;
   close(): Promise<void>;
+}
+
+export interface MoveOptions {
+  max: number;
+  /** Fila de destino de cada mensagem, ou `null` para mantê-la na origem. */
+  destination(message: { deaths: DeathRecord[] }): string | null;
 }
