@@ -9,6 +9,7 @@ import {
   type BindingRef,
   type BindingSpec,
   type BrokerOverview,
+  type ClientActivity,
   type DeadLetterSpec,
   type Exchange,
   type ExchangeSpec,
@@ -24,7 +25,7 @@ import { round1 } from '@/domain/shared/math';
 import type { CounterRateTracker } from './counter-rate-tracker';
 import type { HttpMethod, ManagementClient } from './management-client';
 import { TtlCache } from './ttl-cache';
-import type { MgmtBinding, MgmtExchange, MgmtMessage, MgmtOverview, MgmtPolicy, MgmtQueue } from './management-types';
+import type { MgmtBinding, MgmtChannel, MgmtConnection, MgmtConsumer, MgmtExchange, MgmtMessage, MgmtOverview, MgmtPolicy, MgmtQueue } from './management-types';
 
 const DLX_POLICY_PRIORITY = 10;
 
@@ -116,6 +117,37 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
       if (isAppError(error) && error.code === 'NOT_FOUND') return undefined;
       throw error;
     }
+  }
+
+  listClientActivity(): Promise<ClientActivity> {
+    return this.cache.get('clients', async () => {
+      // Sem a tag `monitoring`, o usuário pode não ter acesso: sem aplicações em vez de erro na topologia toda.
+      const read = <T>(path: string) => this.client.request<T[]>('GET', path).catch((): T[] => []);
+      const [connections, channels, consumers] = await Promise.all([
+        read<MgmtConnection>(`/vhosts/${this.vhost}/connections`),
+        read<MgmtChannel>(`/vhosts/${this.vhost}/channels`),
+        read<MgmtConsumer>(`/consumers/${this.vhost}`),
+      ]);
+      return {
+        connections: connections.map((c) => ({
+          name: c.name,
+          displayName: c.user_provided_name ?? c.client_properties?.connection_name ?? null,
+          product: c.client_properties?.product ?? null,
+          host: c.peer_host ?? '?',
+          user: c.user ?? '?',
+        })),
+        channels: channels.map((ch) => ({
+          connection: ch.connection_details?.name ?? '',
+          publishRate: this.rates.rate(`channel:${ch.name}:publish`, ch.message_stats?.publish),
+        })),
+        consumers: consumers.map((c) => ({
+          connection: c.channel_details?.connection_name ?? '',
+          queue: c.queue?.name ?? '',
+          prefetch: c.prefetch_count ?? 0,
+          ackRequired: c.ack_required ?? true,
+        })),
+      };
+    });
   }
 
   async overview(): Promise<BrokerOverview> {

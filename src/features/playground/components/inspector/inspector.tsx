@@ -2,6 +2,7 @@
 
 import type { Topology } from '@/shared/contracts';
 import type { Selection } from '../../model/selection';
+import { ClientInspector } from './client-inspector';
 import { ConsumerInspector } from './consumer-inspector';
 import { EdgeInspector } from './edge-inspector';
 import { ExchangeInspector } from './exchange-inspector';
@@ -27,5 +28,7 @@ function InspectorContent({ selection, topology }: { selection: Selection; topol
       return <QueueInspector node={node} />;
     case 'consumer':
       return <ConsumerInspector node={node} />;
+    case 'client':
+      return <ClientInspector node={node} />;
   }
 }

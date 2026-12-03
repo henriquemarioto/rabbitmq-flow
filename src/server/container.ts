@@ -98,6 +98,7 @@ function createContainer(): Container {
     inflight: consumers,
     layout,
     view: config.view,
+    connectionName: config.amqp.connectionName,
   });
   const scenarios = new ScenarioService(SCENARIOS, { exchanges, queues, bindings, producers, consumers, layout }, new BrokerReset(admin, guard));
   const lifecycle = new ApplicationLifecycle({ bus, guard, events, producers, consumers });

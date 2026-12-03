@@ -35,8 +35,12 @@ export function FilterBar({ filter, onChange, topology }: FilterBarProps) {
           <input type="checkbox" checked={filter.managedOnly} onChange={(e) => onChange({ ...filter, managedOnly: e.target.checked })} />
           {t('filter.managedOnly')}
         </label>
+        <label className={styles.toggle} title={t('filter.showClientsHint')}>
+          <input type="checkbox" checked={filter.showClients} onChange={(e) => onChange({ ...filter, showClients: e.target.checked })} />
+          {t('filter.showClients')}
+        </label>
         {isFiltering(filter) && (
-          <button type="button" className={styles.clear} onClick={() => onChange({ search: '', managedOnly: false })}>
+          <button type="button" className={styles.clear} onClick={() => onChange({ ...filter, search: '', managedOnly: false })}>
             {t('filter.clear')}
           </button>
         )}

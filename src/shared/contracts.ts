@@ -4,7 +4,7 @@
  */
 import type { AccessSettings, Session } from '@/domain/access';
 import type { Message } from '@/i18n';
-import type { Binding, BrokerOverview, Exchange, PeekedMessage, Queue } from '@/domain/broker';
+import type { Binding, BrokerOverview, ClientApp, Exchange, PeekedMessage, Queue } from '@/domain/broker';
 import type { AppEvent } from '@/domain/events/app-event';
 import type { Layout } from '@/domain/layout';
 import type { Consumer, Producer } from '@/domain/simulation';
@@ -18,6 +18,8 @@ export interface Topology {
   bindings: Binding[];
   producers: ProducerView[];
   consumers: ConsumerView[];
+  /** Aplicações reais conectadas ao vhost (só leitura). */
+  clients: ClientApp[];
   layout: Layout;
   connected: boolean;
   /** Recursos criados por este app (os demais são externos e protegidos por padrão). */

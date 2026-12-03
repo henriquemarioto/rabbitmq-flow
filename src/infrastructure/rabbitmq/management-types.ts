@@ -57,3 +57,24 @@ export interface MgmtOverview {
   queue_totals?: { messages?: number; messages_ready?: number; messages_unacknowledged?: number };
   message_stats?: MessageStats;
 }
+
+export interface MgmtConnection {
+  name: string;
+  user?: string;
+  peer_host?: string;
+  user_provided_name?: string;
+  client_properties?: { connection_name?: string; product?: string };
+}
+
+export interface MgmtChannel {
+  name: string;
+  connection_details?: { name?: string };
+  message_stats?: { publish?: number };
+}
+
+export interface MgmtConsumer {
+  queue?: { name?: string };
+  channel_details?: { connection_name?: string };
+  prefetch_count?: number;
+  ack_required?: boolean;
+}

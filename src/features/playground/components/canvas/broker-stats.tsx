@@ -13,6 +13,7 @@ export function BrokerStats({ topology }: { topology: Topology }) {
     { label: t('stats.messages'), value: topology.queues.reduce((sum, q) => sum + q.messages, 0) },
     { label: 'Producers', value: topology.producers.length },
     { label: 'Consumers', value: topology.consumers.length },
+    { label: t('stats.applications'), value: topology.clients.length },
   ];
   return (
     <section className={styles.card} aria-label={t('stats.label')}>

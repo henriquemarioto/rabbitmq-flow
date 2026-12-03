@@ -1,4 +1,4 @@
-import { selectView, type Queue } from '@/domain/broker';
+import { buildClientApps, EMPTY_ACTIVITY, selectView, type ClientApp, type Queue } from '@/domain/broker';
 import type { DashboardSettings, Topology } from '@/shared/contracts';
 import type { AccessGuard } from '../access/access-guard';
 import type { BrokerAdmin, LiveQueueStats, MessageBus } from '../ports';
@@ -17,7 +17,12 @@ export interface GetTopologyDeps {
   layout: LayoutService;
   /** Recorte do servidor: padrões visíveis e limite de recursos no canvas. */
   view: { visible: readonly string[]; maxResources: number };
+  /** Nome da conexão AMQP deste app (excluída da lista de aplicações). */
+  connectionName: string;
 }
+
+/** Limite de aplicações no canvas (as que consomem mais filas primeiro). */
+export const MAX_CLIENT_APPS = 100;
 
 export interface TopologyQuery {
   includeSystem?: boolean;
@@ -25,6 +30,8 @@ export interface TopologyQuery {
   search?: readonly string[];
   /** Só recursos criados por este app. */
   managedOnly?: boolean;
+  /** Incluir aplicações reais conectadas (consumers/publishers). */
+  includeClients?: boolean;
 }
 
 /**
@@ -37,10 +44,12 @@ export class GetTopology {
   async execute(options: TopologyQuery = {}): Promise<Omit<Topology, 'session'>> {
     const { admin, bus, guard } = this.deps;
     const listedAt = guard.now();
-    const [exchanges, queues, bindings] = await Promise.all([
+    const includeClients = (options.includeClients ?? true) && !options.managedOnly;
+    const [exchanges, queues, bindings, activity] = await Promise.all([
       admin.listExchanges({ includeSystem: options.includeSystem }),
       admin.listQueues(),
       admin.listBindings(),
+      includeClients ? admin.listClientActivity() : Promise.resolve(EMPTY_ACTIVITY),
     ]);
     guard.prune('queue', new Set(queues.map((q) => q.name)), listedAt);
     // Exchanges gerenciadas nunca são de sistema, então a lista sem amq.* basta.
@@ -73,6 +82,7 @@ export class GetTopology {
       .list()
       .filter((p) => !filtered || !p.target || (p.target.type === 'queue' ? shownQueues : shownExchanges).has(p.target.name));
     const consumers = this.deps.consumers.list().filter((c) => !filtered || !c.queue || shownQueues.has(c.queue));
+    const clients = visibleClients(buildClientApps(activity, this.deps.connectionName), shownQueues, filtered);
 
     return {
       exchanges: view.exchanges,
@@ -80,6 +90,7 @@ export class GetTopology {
       bindings: view.bindings,
       producers,
       consumers,
+      clients,
       layout: this.deps.layout.get(),
       connected: bus.isConnected(),
       managed: { exchanges: [...managedExchanges], queues: [...managedQueues] },
@@ -94,3 +105,15 @@ function withLiveCounts(queue: Queue, live: LiveQueueStats | undefined, inflight
   const unacked = inflight ?? queue.unacked;
   return { ...queue, ready, unacked, messages: ready + unacked, consumers: live?.consumers ?? queue.consumers };
 }
+
+/**
+ * Com recorte ativo, só aparecem aplicações que consomem de filas visíveis (e só esse consumo).
+ * Sem recorte, aparecem todas, inclusive as que só publicam.
+ */
+function visibleClients(apps: ClientApp[], shownQueues: ReadonlySet<string>, filtered: boolean): ClientApp[] {
+  const result = apps
+    .map((app) => ({ ...app, consumes: app.consumes.filter((use) => shownQueues.has(use.queue)) }))
+    .filter((app) => !filtered || app.consumes.length > 0);
+  return result.sort((a, b) => b.consumes.length - a.consumes.length || a.name.localeCompare(b.name)).slice(0, MAX_CLIENT_APPS);
+}
+

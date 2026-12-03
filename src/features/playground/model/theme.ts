@@ -11,6 +11,7 @@ export const COLORS = {
   red: '#ff4d52',
   cyan: '#67e8f9',
   violet: '#b69cff',
+  pink: '#ff9ecf',
   /** Escuro o bastante para contrastar com o fundo creme (`paper`). */
   gray: '#6f685c',
 } as const;
@@ -20,6 +21,7 @@ export const NODE_COLORS: Record<NodeKind, string> = {
   exchange: COLORS.yellow,
   queue: COLORS.cyan,
   consumer: COLORS.green,
+  client: COLORS.pink,
 };
 
 /** Cor de uma porta de saída — e de tudo que nasce nela (arestas, linha de conexão). */

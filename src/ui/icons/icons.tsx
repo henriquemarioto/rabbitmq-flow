@@ -28,6 +28,13 @@ export const ConsumerIcon = (p: IconProps) => (
   </svg>
 );
 
+/** Aplicação externa: janela com barra de título. */
+export const AppIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 4h18a1 1 0 011 1v14a1 1 0 01-1 1H3a1 1 0 01-1-1V5a1 1 0 011-1zm1 5v9h16V9H4zm1-3v1.5h2V6H5zm3 0v1.5h2V6H8z" />
+  </svg>
+);
+
 export const LogoIcon = (p: IconProps) => (
   <svg {...base({ ...p, viewBox: '0 0 32 32' })}>
     <rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="#ff7a1a" stroke="#0f0f0f" strokeWidth="3" />

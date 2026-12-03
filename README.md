@@ -141,6 +141,7 @@ npm run dev                   # http://localhost:3000
 - **Remover**: selecione nó ou conexão e aperte `Delete`/`Backspace`. Filas e exchanges pedem que você digite o nome para confirmar.
 - **Inspecionar**: clique em um nó para ver detalhes, publicar mensagens, espiar a fila (get + requeue), purge, criar DLQ etc.
 - **Reprocessar DLQ**: no inspector da fila, *Mover mensagens…* devolve cada mensagem à fila onde ela morreu (pelo `x-death`) ou a envia para outra fila. Cada mensagem só sai da origem depois que o broker confirma a publicação; as sem destino ou sem rota ficam na origem. Pede o nome da fila para confirmar.
+- **Aplicações reais**: conexões de outras aplicações aparecem como nós *Aplicação* (rosa), ligados às filas que consomem, com prefetch, modo de ack e taxa de publicação. São só leitura. O agrupamento usa o `connection_name` da conexão (defina-o nas suas aplicações) ou, sem ele, biblioteca + host. Para ver conexões de outros usuários, o usuário da Management API precisa da tag `monitoring`.
 - **Filtrar**: a busca no topo do canvas aceita trechos de nome ou globs (`orders.*, *.dlq`) e mostra também as conexões diretas do que casar; *Só criados aqui* esconde os recursos externos.
 - **Cenários prontos** na barra lateral: Work Queue, Pub/Sub (fanout), Topic, Headers, Dead Letter Queue e Retry com TTL + DLX. Carregar um cenário remove apenas o que o dashboard criou antes.
 

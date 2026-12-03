@@ -4,9 +4,11 @@ export interface ViewFilter {
   search: string;
   /** Só recursos criados por este dashboard. */
   managedOnly: boolean;
+  /** Mostrar aplicações reais conectadas. */
+  showClients: boolean;
 }
 
-export const EMPTY_FILTER: ViewFilter = { search: '', managedOnly: false };
+export const EMPTY_FILTER: ViewFilter = { search: '', managedOnly: false, showClients: true };
 
 const STORAGE_KEY = 'flow-view-filter';
 
@@ -17,6 +19,7 @@ export function filterQuery(filter: ViewFilter): string {
   const params = new URLSearchParams();
   if (filter.search.trim()) params.set('filter', filter.search.trim());
   if (filter.managedOnly) params.set('scope', 'managed');
+  if (!filter.showClients) params.set('clients', '0');
   const query = params.toString();
   return query ? `?${query}` : '';
 }
@@ -24,7 +27,7 @@ export function filterQuery(filter: ViewFilter): string {
 export function loadFilter(): ViewFilter {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<ViewFilter> | null;
-    return { search: typeof raw?.search === 'string' ? raw.search : '', managedOnly: raw?.managedOnly === true };
+    return { search: typeof raw?.search === 'string' ? raw.search : '', managedOnly: raw?.managedOnly === true, showClients: raw?.showClients !== false };
   } catch {
     return EMPTY_FILTER;
   }

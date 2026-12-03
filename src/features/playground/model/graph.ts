@@ -15,14 +15,15 @@ import { COLORS, NODE_COLORS } from './theme';
  */
 export function buildNodes(topology: Topology, previous: readonly PlaygroundNode[]): PlaygroundNode[] {
   const previousById = new Map(previous.map((node) => [node.id, node]));
-  const rowByKind: Record<NodeKind, number> = { producer: 0, exchange: 0, queue: 0, consumer: 0 };
+  const rowByKind: Record<NodeKind, number> = { producer: 0, exchange: 0, queue: 0, consumer: 0, client: 0 };
   const roles = classifyQueues(topology);
   const managedExchanges = new Set(topology.managed.exchanges);
   const managedQueues = new Set(topology.managed.queues);
 
   const place = <N extends PlaygroundNode>(kind: NodeKind, key: string, data: N['data']): N => {
     const id = nodeId(kind, key);
-    const row = rowByKind[kind]++;
+    // Aplicações reais dividem a coluna com os consumers simulados (vêm logo abaixo deles).
+    const row = rowByKind[kind === 'client' ? 'consumer' : kind]++;
     const existing = previousById.get(id);
     if (existing) return { ...existing, data } as N;
     const position = topology.layout[id] ?? gridPosition(kind, row);
@@ -36,6 +37,7 @@ export function buildNodes(topology: Topology, previous: readonly PlaygroundNode
       place('queue', queue.name, { queue, role: roles.get(queue.name) ?? 'main', managed: managedQueues.has(queue.name) }),
     ),
     ...topology.consumers.map((consumer) => place('consumer', consumer.id, { consumer })),
+    ...topology.clients.map((client) => ({ ...place('client', client.id, { client }), deletable: false, connectable: false })),
   ];
 }
 
@@ -54,15 +56,18 @@ export function buildEdges(topology: Topology, previous: readonly FlowEdge[], t:
     ...topology.exchanges.map((e) => nodeId('exchange', e.name)),
     ...topology.queues.map((q) => nodeId('queue', q.name)),
     ...topology.consumers.map((c) => nodeId('consumer', c.id)),
+    ...topology.clients.map((c) => nodeId('client', c.id)),
   ]);
   const selected = new Set(previous.filter((e) => e.selected).map((e) => e.id));
   const edges: FlowEdge[] = [];
 
-  const add = (edge: Omit<FlowEdge, 'type' | 'data'>, data: { link: EdgeLink; color: string; label: string; active: boolean; dashed?: boolean }) => {
+  const add = (edge: Omit<FlowEdge, 'type' | 'data' | 'deletable'>, data: { link: EdgeLink; color: string; label: string; active: boolean; dashed?: boolean }) => {
     if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) return;
     edges.push({
       ...edge,
       type: 'flow',
+      // Consumo de aplicações reais é só leitura.
+      deletable: data.link.kind !== 'client',
       selected: selected.has(edge.id),
       data: { dashed: false, ...data },
     });
@@ -107,6 +112,21 @@ export function buildEdges(topology: Topology, previous: readonly FlowEdge[], t:
         label: c.active ? `prefetch ${c.prefetch}` : t('edge.stopped'),
       },
     );
+  }
+
+  for (const app of topology.clients) {
+    for (const use of app.consumes) {
+      const queue = queues.get(use.queue);
+      add(
+        { id: `client:${app.id}|${use.queue}`, source: nodeId('queue', use.queue), target: nodeId('client', app.id), sourceHandle: HANDLES.out, targetHandle: HANDLES.in },
+        {
+          link: { kind: 'client', clientId: app.id, queue: use.queue },
+          color: COLORS.pink,
+          active: (queue?.rateDeliver ?? 0) > 0 || (queue?.unacked ?? 0) > 0,
+          label: `${use.consumers}× · prefetch ${use.prefetch || '∞'}`,
+        },
+      );
+    }
   }
 
   for (const q of topology.queues) {

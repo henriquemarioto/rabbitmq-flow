@@ -1,4 +1,5 @@
-export const NODE_KINDS = ['producer', 'exchange', 'queue', 'consumer'] as const;
+/** `client`: aplicação real conectada ao broker (só leitura, não é criada pelo dashboard). */
+export const NODE_KINDS = ['producer', 'exchange', 'queue', 'consumer', 'client'] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
 
 const SEPARATOR = ':';

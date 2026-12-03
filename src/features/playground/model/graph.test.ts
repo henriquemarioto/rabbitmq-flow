@@ -41,6 +41,30 @@ const topology: Topology = {
 };
 
 describe('graph', () => {
+  it('aplicações reais viram nós só leitura com arestas fila → aplicação', () => {
+    const withClients: Topology = {
+      ...topology,
+      clients: [
+        {
+          id: 'name:billing',
+          name: 'billing',
+          hosts: ['10.0.0.1'],
+          user: 'svc',
+          product: null,
+          connections: 1,
+          publishRate: 0,
+          consumes: [{ queue: 'pag', consumers: 2, prefetch: 10, manualAck: true }, { queue: 'missing', consumers: 1, prefetch: 0, manualAck: false }],
+        },
+      ],
+    };
+    const node = buildNodes(withClients, []).find((n) => n.id === 'client:name:billing');
+    expect(node).toMatchObject({ type: 'client', deletable: false, connectable: false });
+    const edges = buildEdges(withClients, []).filter((e) => e.data?.link.kind === 'client');
+    expect(edges.map((e) => [e.source, e.target, e.deletable, e.data?.label])).toEqual([['queue:pag', 'client:name:billing', false, '2× · prefetch 10']]);
+    // nada se conecta a uma aplicação real
+    expect(isValidConnection({ source: 'queue:pag', target: 'client:name:billing', sourceHandle: 'out' })).toBe(false);
+  });
+
   it('usa o layout salvo e marca o papel das filas', () => {
     const nodes = buildNodes(topology, []);
     expect(nodes.find((n) => n.id === 'queue:pag.dlq')?.data).toMatchObject({ role: 'deadLetter' });

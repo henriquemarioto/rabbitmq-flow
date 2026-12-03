@@ -23,6 +23,9 @@ export class FakeBrokerAdmin implements BrokerAdmin {
   async listBindings() {
     return [];
   }
+  async listClientActivity() {
+    return { connections: [], channels: [], consumers: [] };
+  }
   async overview() {
     return { version: '4', node: 'n', totals: { messages: 0, ready: 0, unacked: 0 }, publishRate: 0, deliverRate: 0 };
   }

@@ -4,6 +4,7 @@ import type {
   BindingRef,
   BindingSpec,
   BrokerOverview,
+  ClientActivity,
   DeadLetterSpec,
   Exchange,
   ExchangeSpec,
@@ -20,6 +21,11 @@ export interface BrokerAdmin {
   listExchanges(options?: { includeSystem?: boolean }): Promise<Exchange[]>;
   listQueues(): Promise<Queue[]>;
   listBindings(): Promise<Binding[]>;
+  /**
+   * Conexões, canais e consumers de aplicações no vhost. Sem permissão para ver conexões
+   * de outros usuários (tag `monitoring`), devolve só o que o usuário enxerga.
+   */
+  listClientActivity(): Promise<ClientActivity>;
   overview(): Promise<BrokerOverview>;
   exists(kind: ResourceKind, name: string): Promise<boolean>;
   /** Policy aplicada à fila (`null` se nenhuma). */

@@ -143,6 +143,7 @@ export const topologyQuerySchema = z.object({
   /** Busca: termos separados por vírgula (glob com `*`/`?` ou trecho do nome). */
   filter: z.string().max(500).default(''),
   scope: z.enum(['all', 'managed']).default('all'),
+  clients: z.enum(['0', '1']).default('1'),
 });
 
 // ------------------------------------------------------------------ tipos de entrada (lado cliente)

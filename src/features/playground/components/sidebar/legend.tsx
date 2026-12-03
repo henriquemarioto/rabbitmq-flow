@@ -14,6 +14,7 @@ const ENTRIES: ReadonlyArray<{ label: MessageKey; color: string; dashed?: boolea
   { label: 'legend.deadLetter', color: COLORS.red, dashed: true },
   { label: 'legend.alternate', color: NODE_COLORS.exchange, dashed: true },
   { label: 'legend.stoppedConsumer', color: COLORS.gray },
+  { label: 'legend.client', color: COLORS.pink },
 ];
 
 export function Legend() {

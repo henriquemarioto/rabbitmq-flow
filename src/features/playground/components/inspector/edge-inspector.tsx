@@ -16,6 +16,7 @@ const TITLES: Record<EdgeKind, MessageKey> = {
   consume: 'edge.consume',
   deadLetter: 'edge.deadLetter',
   alternate: 'edge.alternate',
+  client: 'edge.client',
 };
 
 export function EdgeInspector({ edge }: { edge: FlowEdge }) {
@@ -42,8 +43,8 @@ export function EdgeInspector({ edge }: { edge: FlowEdge }) {
           <KeyValue label="Info" value={data.label} />
         )}
       </Section>
-      {link.kind === 'alternate' ? (
-        <p className={styles.muted}>{t('edge.alternateHint')}</p>
+      {link.kind === 'alternate' || link.kind === 'client' ? (
+        <p className={styles.muted}>{t(link.kind === 'client' ? 'edge.clientHint' : 'edge.alternateHint')}</p>
       ) : (
         <Button variant="danger" block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => void removeEdges([edge])}>
           {t('edge.remove')}
