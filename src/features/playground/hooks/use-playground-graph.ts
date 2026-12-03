@@ -41,6 +41,15 @@ export function usePlaygroundGraph(filter: ViewFilter) {
     void refresh();
   }, [query, refresh]);
 
+  /** Seleciona só o nó indicado (abre o inspector dele). */
+  const select = useCallback(
+    (id: string) => {
+      setNodes((current) => current.map((node) => (node.selected === (node.id === id) ? node : { ...node, selected: node.id === id })));
+      setEdges((current) => current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)));
+    },
+    [setNodes, setEdges],
+  );
+
   /** Esvazia o canvas (antes de recriar tudo, ex.: ao carregar um cenário). */
   const clear = useCallback(() => {
     setNodes([]);
@@ -49,5 +58,5 @@ export function usePlaygroundGraph(filter: ViewFilter) {
 
   usePolling(refresh, REFRESH_MS);
 
-  return { topology, online, nodes, edges, onNodesChange, onEdgesChange, refresh, clear };
+  return { topology, online, nodes, edges, onNodesChange, onEdgesChange, refresh, clear, select };
 }

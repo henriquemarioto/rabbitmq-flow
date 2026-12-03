@@ -41,6 +41,15 @@ const topology: Topology = {
 };
 
 describe('graph', () => {
+  it('nós sem posição salva não caem em cima de posições ocupadas', () => {
+    // pag.dlq sem layout iria para a linha 1 da coluna de filas, mas a linha 0 está ocupada por "pag" (salvo)
+    // e a linha 1 pelo nó salvo de outro recurso
+    const crowded: Topology = { ...topology, layout: { 'queue:pag': { x: 840, y: 0 }, 'exchange:pag.dlx': { x: 840, y: 280 } } };
+    const nodes = buildNodes(crowded, []);
+    const dlq = nodes.find((n) => n.id === 'queue:pag.dlq')!;
+    expect(dlq.position).toEqual({ x: 840, y: 560 });
+  });
+
   it('aplicações reais viram nós só leitura com arestas fila → aplicação', () => {
     const withClients: Topology = {
       ...topology,

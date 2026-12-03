@@ -1,12 +1,12 @@
 import type { Edge, Node } from '@xyflow/react';
-import type { Binding, ClientApp, Exchange, Queue } from '@/domain/broker';
+import type { Binding, ClientApp, Exchange, Queue, QueueAlertKind } from '@/domain/broker';
 import type { ConsumerView, ProducerView } from '@/shared/contracts';
 import type { QueueRole } from './queue-roles';
 
 export type ProducerNode = Node<{ producer: ProducerView }, 'producer'>;
 /** `managed`: criado por este app (os demais são externos). */
 export type ExchangeNode = Node<{ exchange: Exchange; managed: boolean }, 'exchange'>;
-export type QueueNode = Node<{ queue: Queue; role: QueueRole; managed: boolean }, 'queue'>;
+export type QueueNode = Node<{ queue: Queue; role: QueueRole; managed: boolean; alerts: QueueAlertKind[] }, 'queue'>;
 export type ConsumerNode = Node<{ consumer: ConsumerView }, 'consumer'>;
 /** Aplicação real (lida da Management API): só leitura. */
 export type ClientNode = Node<{ client: ClientApp }, 'client'>;

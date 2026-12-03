@@ -15,7 +15,7 @@ export function QueueInspector({ node }: { node: QueueNode }) {
   const commands = useCommands();
   const access = useAccess();
   const { t } = useI18n();
-  const { queue, role, managed } = node.data;
+  const { queue, role, managed, alerts } = node.data;
   const modifyDenied = access.modify('queue', queue.name);
   const destroyDenied = access.destroy('queue', queue.name);
   const args = Object.entries(queue.arguments);
@@ -23,6 +23,15 @@ export function QueueInspector({ node }: { node: QueueNode }) {
   return (
     <>
       <InspectorHeader kind={t(QUEUE_ROLE_STYLE[role].label)} name={queue.name} color={QUEUE_ROLE_STYLE[role].color} />
+      {alerts.length > 0 && (
+        <Section title={t('alerts.count', { count: alerts.length })}>
+          {alerts.map((kind) => (
+            <p key={kind} className={styles.alert}>
+              <b>⚠ {t(`alert.${kind}`)}</b> {t(`alert.${kind}.hint`)}
+            </p>
+          ))}
+        </Section>
+      )}
       <Section>
         <KeyValue label={t('inspector.origin')} value={t(managed ? 'inspector.originManaged' : 'inspector.originExternal')} />
         <KeyValue label={t('form.type')} value={queue.type} />

@@ -69,3 +69,12 @@
   color: #c4161c;
   font-weight: 700;
 }
+
+.alert {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: var(--border-thin);
+  border-radius: var(--radius-sm);
+  background: var(--yellow);
+  font-size: 12px;
+}

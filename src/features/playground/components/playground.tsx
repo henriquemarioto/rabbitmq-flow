@@ -19,6 +19,7 @@ import { usePlaygroundGraph } from '../hooks/use-playground-graph';
 import { useViewFilter } from '../hooks/use-view-filter';
 import { useScenarios } from '../hooks/use-scenarios';
 import { buildAccess } from '../model/access';
+import { collectAlerts } from '../model/alerts';
 import type { FlowEdge, PlaygroundNode } from '../model/graph-types';
 import { getSelection } from '../model/selection';
 import { isFiltering } from '../model/view-filter';
@@ -32,7 +33,8 @@ import styles from './playground.module.css';
 import { Sidebar } from './sidebar/sidebar';
 import { TopBar } from './top-bar/top-bar';
 
-const FIT_VIEW = { padding: 0.15, duration: 400, maxZoom: 1 } as const;
+/** Margens do enquadramento: o resumo do broker (canto superior esquerdo) e a busca (topo) não cobrem nós. */
+const FIT_VIEW = { padding: { top: '130px', left: '220px', right: '40px', bottom: '40px' }, duration: 400, maxZoom: 1 } as const;
 
 /** Ponto de entrada da feature: provê toasts, diálogos e o contexto do React Flow. */
 export function Playground() {
@@ -94,6 +96,16 @@ function Workspace() {
     [commands],
   );
 
+  const alerts = useMemo(() => collectAlerts(graph.nodes), [graph.nodes]);
+  const { select } = graph;
+  const focusNode = useCallback(
+    (id: string) => {
+      select(id);
+      void fitView({ nodes: [{ id }], padding: 0.6, duration: 400, maxZoom: 1.1 });
+    },
+    [select, fitView],
+  );
+
   const selection = getSelection(graph.nodes, graph.edges);
   const status = busy ? 'busy' : !topology ? 'loading' : graph.nodes.length === 0 ? 'empty' : 'ready';
 
@@ -109,6 +121,8 @@ function Workspace() {
             readOnly={access.readOnly}
             onFitView={fit}
             onReset={() => void resetAll()}
+            alerts={alerts}
+            onFocusNode={focusNode}
           />
         </div>
         <div className={styles.side}>

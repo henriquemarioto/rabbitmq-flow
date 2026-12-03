@@ -5,7 +5,9 @@ import { LOCALES } from '@/i18n';
 import { useI18n } from '@/i18n/react';
 import type { Topology } from '@/shared/contracts';
 import { Badge, Button, ButtonLink, LogoIcon, StatusDot } from '@/ui';
+import type { QueueAlert } from '../../model/alerts';
 import { HelpDialog } from '../help/help-dialog';
+import { AlertsMenu } from './alerts-menu';
 import styles from './top-bar.module.css';
 
 interface TopBarProps {
@@ -16,9 +18,11 @@ interface TopBarProps {
   readOnly: string | null;
   onFitView(): void;
   onReset(): void;
+  alerts: readonly QueueAlert[];
+  onFocusNode(nodeId: string): void;
 }
 
-export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }: TopBarProps) {
+export function TopBar({ topology, online, busy, readOnly, onFitView, onReset, alerts, onFocusNode }: TopBarProps) {
   const managementUrl = topology?.settings.managementUiUrl ?? null;
   const [helpOpen, setHelpOpen] = useState(false);
   const { t, locale, setLocale } = useI18n();
@@ -45,6 +49,7 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }:
       )}
 
       <div className={styles.right}>
+        {topology && <AlertsMenu alerts={alerts} onFocus={onFocusNode} />}
         {readOnly && (
           <Badge color="yellow" title={readOnly}>
             {t('topbar.readOnly')}

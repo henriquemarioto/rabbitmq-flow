@@ -1,5 +1,5 @@
-import type { Exchange, Queue } from '@/domain/broker';
-import { gridPosition, nodeId, type NodeKind } from '@/domain/layout';
+import { queueAlerts, type Exchange, type Queue } from '@/domain/broker';
+import { COLUMN_GAP, gridPosition, nodeId, ROW_HEIGHT, type NodeKind, type Position } from '@/domain/layout';
 import type { MessageKey } from '@/i18n';
 import type { Topology } from '@/shared/contracts';
 import { HANDLES } from './connection-rules';
@@ -20,26 +20,39 @@ export function buildNodes(topology: Topology, previous: readonly PlaygroundNode
   const managedExchanges = new Set(topology.managed.exchanges);
   const managedQueues = new Set(topology.managed.queues);
 
+  // Posições já tomadas (nós na tela e layout salvo): nós novos sem posição salva não caem em cima delas.
+  const occupied: Position[] = [...previous.map((node) => node.position), ...Object.values(topology.layout)];
+  const isFree = (position: Position) => !occupied.some((other) => overlaps(position, other));
+
   const place = <N extends PlaygroundNode>(kind: NodeKind, key: string, data: N['data']): N => {
     const id = nodeId(kind, key);
-    // Aplicações reais dividem a coluna com os consumers simulados (vêm logo abaixo deles).
-    const row = rowByKind[kind === 'client' ? 'consumer' : kind]++;
     const existing = previousById.get(id);
     if (existing) return { ...existing, data } as N;
-    const position = topology.layout[id] ?? gridPosition(kind, row);
+    const saved = topology.layout[id];
+    if (saved) return { id, type: kind, position: saved, data } as N;
+    // Aplicações reais dividem a coluna com os consumers simulados (vêm logo abaixo deles).
+    const column = kind === 'client' ? 'consumer' : kind;
+    let position = gridPosition(kind, rowByKind[column]++);
+    while (!isFree(position)) position = gridPosition(kind, rowByKind[column]++);
+    occupied.push(position);
     return { id, type: kind, position, data } as N;
   };
 
   return [
     ...topology.producers.map((producer) => place('producer', producer.id, { producer })),
     ...topology.exchanges.map((exchange) => place('exchange', exchange.name, { exchange, managed: managedExchanges.has(exchange.name) })),
-    ...topology.queues.map((queue) =>
-      place('queue', queue.name, { queue, role: roles.get(queue.name) ?? 'main', managed: managedQueues.has(queue.name) }),
-    ),
+    ...topology.queues.map((queue) => {
+      const role = roles.get(queue.name) ?? 'main';
+      const alerts = queueAlerts(queue, { deadLetter: role === 'deadLetter' });
+      return place('queue', queue.name, { queue, role, managed: managedQueues.has(queue.name), alerts });
+    }),
     ...topology.consumers.map((consumer) => place('consumer', consumer.id, { consumer })),
     ...topology.clients.map((client) => ({ ...place('client', client.id, { client }), deletable: false, connectable: false })),
   ];
 }
+
+/** Dois cards se sobrepõem se estão na mesma coluna e a menos de uma linha de distância. */
+const overlaps = (a: Position, b: Position) => Math.abs(a.x - b.x) < COLUMN_GAP * 0.75 && Math.abs(a.y - b.y) < ROW_HEIGHT * 0.9;
 
 /**
  * Converte publicações, bindings, consumo, DLX e alternate exchanges em arestas.

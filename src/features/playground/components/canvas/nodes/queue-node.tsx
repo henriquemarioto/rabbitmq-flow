@@ -3,6 +3,7 @@
 import type { NodeProps } from '@xyflow/react';
 import { memo } from 'react';
 import { useI18n, type I18n } from '@/i18n/react';
+import { ALERT_SEVERITY } from '@/domain/broker';
 import { Badge, QueueIcon, cn } from '@/ui';
 import { useAccess } from '../../../commands/access-context';
 import { useCommands } from '../../../commands/commands-context';
@@ -17,7 +18,7 @@ import { NodeCard, Port, nodeStyles as s } from './node-card';
 
 const TUBE_CAPACITY = 22;
 
-export const QueueNode = memo(function QueueNode({ data: { queue, role, managed }, selected }: NodeProps<QueueNodeType>) {
+export const QueueNode = memo(function QueueNode({ data: { queue, role, managed, alerts }, selected }: NodeProps<QueueNodeType>) {
   const { queue: commands } = useCommands();
   const access = useAccess();
   const { t } = useI18n();
@@ -53,6 +54,15 @@ export const QueueNode = memo(function QueueNode({ data: { queue, role, managed 
         <span>out {perSecond(queue.rateDeliver)}</span>
         <span>ack {perSecond(queue.rateAck)}</span>
       </div>
+      {alerts.length > 0 && (
+        <div className={s.alerts}>
+          {alerts.map((kind) => (
+            <span key={kind} className={ALERT_SEVERITY[kind] === 'danger' ? s.alertDanger : s.alertWarning} title={t(`alert.${kind}.hint`)}>
+              ⚠ {t(`alert.${kind}`)}
+            </span>
+          ))}
+        </div>
+      )}
       <div className={s.tags}>
         {!managed && <ExternalBadge />}
         {queue.messageTtl !== null && <Badge tone="outline">TTL {queue.messageTtl}ms</Badge>}
