@@ -38,10 +38,14 @@ export interface FlowCanvasProps {
   status: 'loading' | 'busy' | 'empty' | 'ready';
   /** Conteúdo fixo no canto superior esquerdo (ex.: resumo do broker). */
   overlay?: ReactNode;
+  /** Conteúdo fixo no topo, centralizado (ex.: busca). */
+  toolbar?: ReactNode;
+  /** Há um filtro ativo: o canvas vazio mostra outra mensagem. */
+  filtered?: boolean;
 }
 
 /** Superfície do React Flow: arrastar, conectar, soltar itens da paleta. */
-export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onBeforeDelete, onCreate, status, overlay }: FlowCanvasProps) {
+export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onBeforeDelete, onCreate, status, overlay, toolbar, filtered }: FlowCanvasProps) {
   const { screenToFlowPosition } = useReactFlow();
   const { t } = useI18n();
 
@@ -85,6 +89,7 @@ export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConne
       >
         <Background variant={BackgroundVariant.Dots} gap={24} size={2} color="#d9ccb4" />
         {overlay && <Panel position="top-left">{overlay}</Panel>}
+        {toolbar && <Panel position="top-center">{toolbar}</Panel>}
         <Controls showInteractive={false} />
         <MiniMap<PlaygroundNode>
           pannable
@@ -98,7 +103,11 @@ export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConne
       {status === 'empty' && (
         <div className={styles.overlay}>
           <div className={styles.overlayCard}>
-            <EmptyState title={t('canvas.emptyTitle')}>{t('canvas.emptyMessage')}</EmptyState>
+            {filtered ? (
+              <EmptyState title={t('canvas.noMatchTitle')}>{t('canvas.noMatchMessage')}</EmptyState>
+            ) : (
+              <EmptyState title={t('canvas.emptyTitle')}>{t('canvas.emptyMessage')}</EmptyState>
+            )}
           </div>
         </div>
       )}

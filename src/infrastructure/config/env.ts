@@ -29,6 +29,9 @@ const schema = z.object({
   RABBITMQ_HEARTBEAT: z.coerce.number().int().min(0).max(600).default(30),
   RABBITMQ_CONNECTION_NAME: z.string().trim().min(1).default('rabbitmq-flow'),
   RABBITMQ_MGMT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(10_000),
+  RABBITMQ_MGMT_CACHE_MS: z.coerce.number().int().min(0).max(60_000).default(1000),
+  VISIBLE_RESOURCES: optional,
+  MAX_CANVAS_RESOURCES: z.coerce.number().int().min(10).max(5000).default(300),
   MANAGEMENT_UI_URL: optional.pipe(z.url().optional()),
   READ_ONLY: boolean(false),
   ALLOW_UNMANAGED_WRITES: boolean(false),
@@ -44,6 +47,8 @@ export interface ManagementConfig {
   password: string;
   vhost: string;
   timeoutMs: number;
+  /** Por quanto tempo as listagens são reaproveitadas (0 = sem cache). */
+  cacheMs: number;
 }
 
 export interface AppConfig {
@@ -52,6 +57,8 @@ export interface AppConfig {
   /** Link exibido no topo do dashboard; `null` esconde o botão. */
   managementUiUrl: string | null;
   access: AccessSettings;
+  /** Recorte do que o dashboard exibe. */
+  view: { visible: string[]; maxResources: number };
   auth: { username: string; password: string } | null;
   dataDir: string;
 }
@@ -105,6 +112,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       password: parsed.RABBITMQ_PASS ?? urlPass,
       vhost,
       timeoutMs: parsed.RABBITMQ_MGMT_TIMEOUT_MS,
+      cacheMs: parsed.RABBITMQ_MGMT_CACHE_MS,
     },
     managementUiUrl: parsed.MANAGEMENT_UI_URL ?? null,
     access: {
@@ -112,6 +120,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       allowUnmanagedWrites: parsed.ALLOW_UNMANAGED_WRITES,
       protectedPatterns: parsePatternList(parsed.PROTECTED_RESOURCES),
     },
+    view: { visible: parsePatternList(parsed.VISIBLE_RESOURCES), maxResources: parsed.MAX_CANVAS_RESOURCES },
     auth,
     dataDir: path.resolve(parsed.DATA_DIR),
   };

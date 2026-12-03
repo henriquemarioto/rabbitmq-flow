@@ -3,3 +3,4 @@ export * from './exchange';
 export * from './message';
 export * from './overview';
 export * from './queue';
+export * from './topology-view';

@@ -46,6 +46,9 @@ Sem Docker (Node 22+): `npm ci && npm run build && npm start`, com as variáveis
 | `RABBITMQ_HEARTBEAT` | `30` | Heartbeat AMQP (s), se a URL não tiver `?heartbeat=`. Evita que load balancers derrubem a conexão. |
 | `RABBITMQ_CONNECTION_NAME` | `rabbitmq-flow` | Nome da conexão exibido no RabbitMQ. |
 | `RABBITMQ_MGMT_TIMEOUT_MS` | `10000` | Timeout das chamadas à Management API. |
+| `RABBITMQ_MGMT_CACHE_MS` | `1000` | Reaproveita as listagens da Management API por esse tempo (várias abas = uma leitura). `0` desliga. |
+| `VISIBLE_RESOURCES` | — | Globs separados por vírgula: só filas/exchanges com esses nomes aparecem no dashboard. |
+| `MAX_CANVAS_RESOURCES` | `300` | Máximo de filas + exchanges no canvas; acima disso a vista é truncada e a interface pede para refinar o filtro. |
 | `MANAGEMENT_UI_URL` | — | Link "Management UI" no topo (endereço acessível pelo navegador). Sem valor, o botão some. |
 | `READ_ONLY` | `false` | Somente visualização: nada é alterado no broker. |
 | `ALLOW_UNMANAGED_WRITES` | `false` | Permite alterar recursos **não** criados pelo dashboard (veja abaixo). |

@@ -52,7 +52,7 @@ function createContainer(): Container {
   const events = new InMemoryEventLog();
   const store = new StateStore(new JsonStateFile(config.dataDir));
 
-  const admin = new ManagementBrokerAdmin(new ManagementClient(config.management), new CounterRateTracker());
+  const admin = new ManagementBrokerAdmin(new ManagementClient(config.management), new CounterRateTracker(), { cacheMs: config.management.cacheMs });
   const bus = new AmqpMessageBus(config.amqp);
   const guard = new AccessGuard(config.access, store.managed, admin, systemClock);
 
@@ -91,6 +91,7 @@ function createContainer(): Container {
     consumers,
     inflight: consumers,
     layout,
+    view: config.view,
   });
   const scenarios = new ScenarioService(SCENARIOS, { exchanges, queues, bindings, producers, consumers, layout }, new BrokerReset(admin, guard));
   const lifecycle = new ApplicationLifecycle({ bus, guard, events, producers, consumers });

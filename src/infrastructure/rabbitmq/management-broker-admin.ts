@@ -22,7 +22,8 @@ import type { ResourceKind } from '@/domain/access';
 import { isAppError } from '@/domain/shared/errors';
 import { round1 } from '@/domain/shared/math';
 import type { CounterRateTracker } from './counter-rate-tracker';
-import type { ManagementClient } from './management-client';
+import type { HttpMethod, ManagementClient } from './management-client';
+import { TtlCache } from './ttl-cache';
 import type { MgmtBinding, MgmtExchange, MgmtMessage, MgmtOverview, MgmtPolicy, MgmtQueue } from './management-types';
 
 const DLX_POLICY_PRIORITY = 10;
@@ -38,10 +39,24 @@ const stringify = (args: Record<string, unknown> | undefined) =>
   Object.fromEntries(Object.entries(args ?? {}).map(([k, v]) => [k, String(v)]));
 
 export class ManagementBrokerAdmin implements BrokerAdmin {
+  private readonly cache: TtlCache;
+
   constructor(
     private readonly client: ManagementClient,
     private readonly rates: CounterRateTracker,
-  ) {}
+    options: { cacheMs?: number } = {},
+  ) {
+    this.cache = new TtlCache(options.cacheMs ?? 0);
+  }
+
+  /** Toda escrita invalida as listagens em cache (a próxima leitura já reflete a mudança). */
+  private async write<T = unknown>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+    try {
+      return await this.client.request<T>(method, path, body);
+    } finally {
+      this.cache.clear();
+    }
+  }
 
   private get vhost() {
     return this.client.vhost;
@@ -50,25 +65,32 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
   // ------------------------------------------------------------------ leitura
 
   async listExchanges({ includeSystem = false } = {}): Promise<Exchange[]> {
-    const raw = await this.client.request<MgmtExchange[]>('GET', `/exchanges/${this.vhost}`);
-    return raw.filter((e) => e.name !== '' && (includeSystem || !isSystemExchange(e.name))).map((e) => this.toExchange(e));
+    const all = await this.cache.get('exchanges', async () => {
+      const raw = await this.client.request<MgmtExchange[]>('GET', `/exchanges/${this.vhost}`);
+      return raw.filter((e) => e.name !== '').map((e) => this.toExchange(e));
+    });
+    return includeSystem ? all : all.filter((e) => !isSystemExchange(e.name));
   }
 
-  async listQueues(): Promise<Queue[]> {
-    const raw = await this.client.request<MgmtQueue[]>('GET', `/queues/${this.vhost}`);
-    return raw.map((q) => this.toQueue(q));
+  listQueues(): Promise<Queue[]> {
+    return this.cache.get('queues', async () => {
+      const raw = await this.client.request<MgmtQueue[]>('GET', `/queues/${this.vhost}`);
+      return raw.map((q) => this.toQueue(q));
+    });
   }
 
-  async listBindings(): Promise<Binding[]> {
-    const raw = await this.client.request<MgmtBinding[]>('GET', `/bindings/${this.vhost}`);
-    return raw.map((b) => ({
-      source: b.source,
-      destination: b.destination,
-      destinationType: b.destination_type,
-      routingKey: b.routing_key,
-      arguments: stringify(b.arguments),
-      propertiesKey: b.properties_key,
-    }));
+  listBindings(): Promise<Binding[]> {
+    return this.cache.get('bindings', async () => {
+      const raw = await this.client.request<MgmtBinding[]>('GET', `/bindings/${this.vhost}`);
+      return raw.map((b) => ({
+        source: b.source,
+        destination: b.destination,
+        destinationType: b.destination_type,
+        routingKey: b.routing_key,
+        arguments: stringify(b.arguments),
+        propertiesKey: b.properties_key,
+      }));
+    });
   }
 
   async listDeadLetterQueues(): Promise<string[]> {
@@ -112,7 +134,7 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
   }
 
   async peekQueue(name: string, count: number): Promise<PeekedMessage[]> {
-    const raw = await this.client.request<MgmtMessage[]>('POST', `/queues/${this.vhost}/${enc(name)}/get`, {
+    const raw = await this.write<MgmtMessage[]>('POST', `/queues/${this.vhost}/${enc(name)}/get`, {
       count,
       ackmode: 'ack_requeue_true',
       encoding: 'auto',
@@ -132,7 +154,7 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
 
   async declareExchange(spec: ExchangeSpec): Promise<void> {
     const args = spec.alternateExchange ? { 'alternate-exchange': spec.alternateExchange } : {};
-    await this.client.request('PUT', `/exchanges/${this.vhost}/${enc(spec.name)}`, {
+    await this.write('PUT', `/exchanges/${this.vhost}/${enc(spec.name)}`, {
       type: spec.type,
       durable: spec.durable,
       auto_delete: spec.autoDelete,
@@ -142,11 +164,11 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
   }
 
   async deleteExchange(name: string, options: { ifUnused?: boolean } = {}): Promise<void> {
-    await this.client.request('DELETE', `/exchanges/${this.vhost}/${enc(name)}${conditions({ 'if-unused': options.ifUnused })}`);
+    await this.write('DELETE', `/exchanges/${this.vhost}/${enc(name)}${conditions({ 'if-unused': options.ifUnused })}`);
   }
 
   async declareQueue(spec: Omit<QueueSpec, 'deadLetter'>): Promise<void> {
-    await this.client.request('PUT', `/queues/${this.vhost}/${enc(spec.name)}`, {
+    await this.write('PUT', `/queues/${this.vhost}/${enc(spec.name)}`, {
       durable: spec.durable,
       auto_delete: spec.autoDelete,
       arguments: queueArguments(spec),
@@ -155,17 +177,17 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
 
   async deleteQueue(name: string, options: { ifEmpty?: boolean; ifUnused?: boolean } = {}): Promise<void> {
     const query = conditions({ 'if-empty': options.ifEmpty, 'if-unused': options.ifUnused });
-    await this.client.request('DELETE', `/queues/${this.vhost}/${enc(name)}${query}`);
+    await this.write('DELETE', `/queues/${this.vhost}/${enc(name)}${query}`);
   }
 
   async purgeQueue(name: string): Promise<void> {
-    await this.client.request('DELETE', `/queues/${this.vhost}/${enc(name)}/contents`);
+    await this.write('DELETE', `/queues/${this.vhost}/${enc(name)}/contents`);
   }
 
   async setDeadLetter(queue: string, spec: DeadLetterSpec): Promise<void> {
     const definition: Record<string, string> = { 'dead-letter-exchange': spec.exchange };
     if (spec.routingKey) definition['dead-letter-routing-key'] = spec.routingKey;
-    await this.client.request('PUT', `/policies/${this.vhost}/${enc(DLX_POLICY_PREFIX + queue)}`, {
+    await this.write('PUT', `/policies/${this.vhost}/${enc(DLX_POLICY_PREFIX + queue)}`, {
       pattern: `^${escapeRegex(queue)}$`,
       definition,
       priority: DLX_POLICY_PRIORITY,
@@ -174,18 +196,18 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
   }
 
   async removeDeadLetter(queue: string): Promise<void> {
-    await this.client.request('DELETE', `/policies/${this.vhost}/${enc(DLX_POLICY_PREFIX + queue)}`);
+    await this.write('DELETE', `/policies/${this.vhost}/${enc(DLX_POLICY_PREFIX + queue)}`);
   }
 
   async bind(spec: BindingSpec): Promise<void> {
-    await this.client.request('POST', `/bindings/${this.vhost}/e/${enc(spec.source)}/${destinationSegment(spec)}/${enc(spec.destination)}`, {
+    await this.write('POST', `/bindings/${this.vhost}/e/${enc(spec.source)}/${destinationSegment(spec)}/${enc(spec.destination)}`, {
       routing_key: spec.routingKey,
       arguments: spec.arguments,
     });
   }
 
   async unbind(ref: BindingRef): Promise<void> {
-    await this.client.request(
+    await this.write(
       'DELETE',
       `/bindings/${this.vhost}/e/${enc(ref.source)}/${destinationSegment(ref)}/${enc(ref.destination)}/${enc(ref.propertiesKey)}`,
     );

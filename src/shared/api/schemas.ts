@@ -130,7 +130,12 @@ export const eventsQuerySchema = z.object({ after: z.coerce.number().int().min(0
 export const peekQuerySchema = z.object({ count: z.coerce.number().int().default(10) });
 /** Operações destrutivas (apagar, purge) exigem repetir o nome do recurso. */
 export const confirmQuerySchema = z.object({ confirm: z.string().optional() });
-export const topologyQuerySchema = z.object({ system: z.enum(['0', '1']).default('0') });
+export const topologyQuerySchema = z.object({
+  system: z.enum(['0', '1']).default('0'),
+  /** Busca: termos separados por vírgula (glob com `*`/`?` ou trecho do nome). */
+  filter: z.string().max(500).default(''),
+  scope: z.enum(['all', 'managed']).default('all'),
+});
 
 // ------------------------------------------------------------------ tipos de entrada (lado cliente)
 

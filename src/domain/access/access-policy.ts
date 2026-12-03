@@ -1,5 +1,6 @@
 import { msg, type Message } from '@/i18n';
 import { DEFAULT_EXCHANGE_NAME, isSystemExchange } from '../broker/exchange';
+import { matchesAnyGlob, parsePatternList } from '../shared/patterns';
 
 /**
  * Regras de proteção do broker. Funções puras, usadas pelo servidor (que as impõe)
@@ -29,23 +30,12 @@ export interface ResourceRef {
 
 export const DEFAULT_ACCESS: AccessSettings = { readOnly: false, allowUnmanagedWrites: false, protectedPatterns: [] };
 
-/** Converte um glob (`*` e `?`) em RegExp ancorada. */
-function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-  return new RegExp(`^${escaped}$`);
-}
-
 export function isProtectedName(settings: AccessSettings, name: string): boolean {
-  return settings.protectedPatterns.some((pattern) => globToRegExp(pattern).test(name));
+  return matchesAnyGlob(settings.protectedPatterns, name);
 }
 
-/** Lista separada por vírgula/quebra de linha → padrões não vazios. */
-export function parsePatternList(raw: string | undefined): string[] {
-  return (raw ?? '')
-    .split(/[,\n]/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-}
+/** Lista de padrões (reexportada para quem já importa daqui). */
+export { parsePatternList };
 
 /** Motivo pelo qual o app está todo em modo leitura, ou `null`. */
 export function readOnlyDenial(settings: AccessSettings): Message | null {

@@ -20,7 +20,8 @@ type Ok = { ok: true };
 
 /** Cliente tipado da API do playground. */
 export const playgroundApi = {
-  topology: () => request<Topology>('GET', '/topology'),
+  /** `query` vem de `filterQuery` (busca e escopo). */
+  topology: (query = '') => request<Topology>('GET', `/topology${query}`),
   saveLayout: (positions: Layout) => request<Ok>('PUT', '/layout', positions),
 
   events: {

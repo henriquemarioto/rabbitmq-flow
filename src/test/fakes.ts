@@ -99,5 +99,6 @@ export function testGuard(
 /** Campos de `Topology` que os testes de UI não exercitam. */
 export const topologyDefaults = {
   managed: { exchanges: [], queues: [] },
-  settings: { access: DEFAULT_ACCESS, vhost: '/', managementUiUrl: null },
+  hidden: { exchanges: 0, queues: 0 },
+  settings: { access: DEFAULT_ACCESS, vhost: '/', managementUiUrl: null, maxResources: 300 },
 } satisfies Partial<Topology>;

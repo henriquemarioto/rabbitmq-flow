@@ -22,6 +22,8 @@ export interface Topology {
   connected: boolean;
   /** Recursos criados por este app (os demais são externos e protegidos por padrão). */
   managed: { exchanges: string[]; queues: string[] };
+  /** Recursos que casaram com o filtro mas ficaram fora por causa do limite do canvas. */
+  hidden: { exchanges: number; queues: number };
   settings: DashboardSettings;
 }
 
@@ -31,6 +33,8 @@ export interface DashboardSettings {
   vhost: string;
   /** Link para a Management UI do RabbitMQ; `null` esconde o botão. */
   managementUiUrl: string | null;
+  /** Limite de filas + exchanges exibidas no canvas. */
+  maxResources: number;
 }
 
 export interface EventsPage {

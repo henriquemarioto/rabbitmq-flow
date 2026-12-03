@@ -16,11 +16,14 @@ import { useScenarioCommands } from '../commands/use-scenario-commands';
 import { useCommandRunner } from '../hooks/use-command-runner';
 import { useEventFeed } from '../hooks/use-event-feed';
 import { usePlaygroundGraph } from '../hooks/use-playground-graph';
+import { useViewFilter } from '../hooks/use-view-filter';
 import { useScenarios } from '../hooks/use-scenarios';
 import { buildAccess } from '../model/access';
 import type { FlowEdge, PlaygroundNode } from '../model/graph-types';
 import { getSelection } from '../model/selection';
+import { isFiltering } from '../model/view-filter';
 import { BrokerStats } from './canvas/broker-stats';
+import { FilterBar } from './canvas/filter-bar';
 import { FlowCanvas } from './canvas/flow-canvas';
 import { DialogProvider } from './dialogs/dialog-provider';
 import { EventLog } from './event-log/event-log';
@@ -45,7 +48,8 @@ export function Playground() {
 }
 
 function Workspace() {
-  const graph = usePlaygroundGraph();
+  const view = useViewFilter();
+  const graph = usePlaygroundGraph(view.applied);
   const { topology } = graph;
   const notify = useToast();
   const { f } = useI18n();
@@ -127,6 +131,8 @@ function Workspace() {
             onCreate={(kind, position) => void createNode(kind, position)}
             status={status}
             overlay={topology && <BrokerStats topology={topology} />}
+            toolbar={topology && <FilterBar filter={view.filter} onChange={view.setFilter} topology={topology} />}
+            filtered={isFiltering(view.applied)}
           />
         </main>
         {selection && (

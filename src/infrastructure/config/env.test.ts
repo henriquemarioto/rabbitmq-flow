@@ -52,4 +52,15 @@ describe('loadConfig', () => {
   it('recusa esquemas que não são AMQP', () => {
     expect(() => loadConfig({ RABBITMQ_URL: 'http://h' })).toThrow(ConfigError);
   });
+
+  it('lê o recorte de exibição e o cache da Management API', () => {
+    const defaults = loadConfig({});
+    expect(defaults.view).toEqual({ visible: [], maxResources: 300 });
+    expect(defaults.management.cacheMs).toBe(1000);
+
+    const custom = loadConfig({ VISIBLE_RESOURCES: 'orders.*, billing', MAX_CANVAS_RESOURCES: '50', RABBITMQ_MGMT_CACHE_MS: '0' });
+    expect(custom.view).toEqual({ visible: ['orders.*', 'billing'], maxResources: 50 });
+    expect(custom.management.cacheMs).toBe(0);
+    expect(() => loadConfig({ MAX_CANVAS_RESOURCES: '1' })).toThrow(ConfigError);
+  });
 });
