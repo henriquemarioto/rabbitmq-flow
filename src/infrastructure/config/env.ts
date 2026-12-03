@@ -38,8 +38,16 @@ const schema = z.object({
   PROTECTED_RESOURCES: optional,
   AUTH_USERNAME: optional,
   AUTH_PASSWORD: optional,
+  AUTH_VIEWER_USERNAME: optional,
+  AUTH_VIEWER_PASSWORD: optional,
+  AUDIT_LOG_FILE: optional,
   DATA_DIR: z.string().default('data'),
 });
+
+interface Credentials {
+  username: string;
+  password: string;
+}
 
 export interface ManagementConfig {
   url: string;
@@ -59,7 +67,10 @@ export interface AppConfig {
   access: AccessSettings;
   /** Recorte do que o dashboard exibe. */
   view: { visible: string[]; maxResources: number };
-  auth: { username: string; password: string } | null;
+  /** Credenciais por perfil; `null` = sem autenticação (todos são admin). */
+  auth: { admin: Credentials; viewer: Credentials | null } | null;
+  /** Arquivo extra para a auditoria (JSON Lines); o stdout sempre recebe. */
+  auditLogFile: string | null;
   dataDir: string;
 }
 
@@ -102,7 +113,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const tls = scheme === 'amqps';
   const managementUrl = (parsed.RABBITMQ_MGMT_URL ?? `${tls ? 'https' : 'http'}://${amqpUrl.hostname}:${tls ? 15671 : 15672}`).replace(/\/+$/, '');
 
-  const auth = resolveAuth(parsed.AUTH_USERNAME, parsed.AUTH_PASSWORD);
+  const auth = resolveAuth(parsed);
 
   return {
     amqp: { url: amqpUrl.toString(), redactedUrl: redact(amqpUrl), connectionName: parsed.RABBITMQ_CONNECTION_NAME, vhost },
@@ -122,6 +133,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     },
     view: { visible: parsePatternList(parsed.VISIBLE_RESOURCES), maxResources: parsed.MAX_CANVAS_RESOURCES },
     auth,
+    auditLogFile: parsed.AUDIT_LOG_FILE ? path.resolve(parsed.AUDIT_LOG_FILE) : null,
     dataDir: path.resolve(parsed.DATA_DIR),
   };
 }
@@ -134,10 +146,21 @@ function resolveVhost(url: URL, explicit: string | undefined): string {
   return explicit ?? fromPath ?? '/';
 }
 
-function resolveAuth(username: string | undefined, password: string | undefined): AppConfig['auth'] {
+function pair(username: string | undefined, password: string | undefined, prefix: string): Credentials | null {
   if (!username && !password) return null;
-  if (!username || !password) throw new ConfigError('set AUTH_USERNAME and AUTH_PASSWORD together');
+  if (!username || !password) throw new ConfigError(`set ${prefix}USERNAME and ${prefix}PASSWORD together`);
   return { username, password };
+}
+
+function resolveAuth(parsed: z.output<typeof schema>): AppConfig['auth'] {
+  const admin = pair(parsed.AUTH_USERNAME, parsed.AUTH_PASSWORD, 'AUTH_');
+  const viewer = pair(parsed.AUTH_VIEWER_USERNAME, parsed.AUTH_VIEWER_PASSWORD, 'AUTH_VIEWER_');
+  if (!admin) {
+    if (viewer) throw new ConfigError('AUTH_VIEWER_* requires AUTH_USERNAME/AUTH_PASSWORD (without them everyone is admin)');
+    return null;
+  }
+  if (viewer && viewer.username === admin.username) throw new ConfigError('AUTH_VIEWER_USERNAME must differ from AUTH_USERNAME');
+  return { admin, viewer };
 }
 
 function redact(url: URL): string {

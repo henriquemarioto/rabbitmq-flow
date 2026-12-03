@@ -4,6 +4,7 @@ import { parseNodeId } from '@/domain/layout';
 import type { MessageKey } from '@/i18n';
 import { useI18n } from '@/i18n/react';
 import { Button, KeyValue, Section } from '@/ui';
+import { useAccess } from '../../commands/access-context';
 import { useCommands } from '../../commands/commands-context';
 import type { EdgeKind, FlowEdge } from '../../model/graph-types';
 import { InspectorHeader } from './inspector-header';
@@ -20,6 +21,7 @@ const TITLES: Record<EdgeKind, MessageKey> = {
 export function EdgeInspector({ edge }: { edge: FlowEdge }) {
   const { removeEdges } = useCommands();
   const { t } = useI18n();
+  const { readOnly } = useAccess();
   const data = edge.data;
   if (!data) return null;
   const { link } = data;
@@ -43,7 +45,7 @@ export function EdgeInspector({ edge }: { edge: FlowEdge }) {
       {link.kind === 'alternate' ? (
         <p className={styles.muted}>{t('edge.alternateHint')}</p>
       ) : (
-        <Button variant="danger" block onClick={() => void removeEdges([edge])}>
+        <Button variant="danger" block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => void removeEdges([edge])}>
           {t('edge.remove')}
         </Button>
       )}

@@ -34,7 +34,7 @@ export interface TopologyQuery {
 export class GetTopology {
   constructor(private readonly deps: GetTopologyDeps) {}
 
-  async execute(options: TopologyQuery = {}): Promise<Topology> {
+  async execute(options: TopologyQuery = {}): Promise<Omit<Topology, 'session'>> {
     const { admin, bus, guard } = this.deps;
     const listedAt = guard.now();
     const [exchanges, queues, bindings] = await Promise.all([

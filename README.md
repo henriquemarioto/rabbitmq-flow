@@ -53,7 +53,9 @@ Sem Docker (Node 22+): `npm ci && npm run build && npm start`, com as variáveis
 | `READ_ONLY` | `false` | Somente visualização: nada é alterado no broker. |
 | `ALLOW_UNMANAGED_WRITES` | `false` | Permite alterar recursos **não** criados pelo dashboard (veja abaixo). |
 | `PROTECTED_RESOURCES` | — | Globs (`*`, `?`) separados por vírgula que nunca podem ser alterados, ex.: `orders.*,payments.*`. |
-| `AUTH_USERNAME` / `AUTH_PASSWORD` | — | Habilita HTTP Basic auth no dashboard e na API (exceto `/api/health`). |
+| `AUTH_USERNAME` / `AUTH_PASSWORD` | — | Habilita HTTP Basic auth no dashboard e na API (exceto `/api/health` e `/api/ready`). Este é o perfil **admin**. |
+| `AUTH_VIEWER_USERNAME` / `AUTH_VIEWER_PASSWORD` | — | Perfil **leitor** (exige o admin): vê tudo, não altera nada. |
+| `AUDIT_LOG_FILE` | — | Além do stdout, anexa a auditoria (JSON Lines) neste arquivo. |
 | `DATA_DIR` | `./data` (`/app/data` no Docker) | Estado local: producers/consumers simulados, layout e o registro de recursos criados pelo app. |
 
 A configuração é validada na inicialização: valores inválidos derrubam o processo com uma mensagem clara.
@@ -93,7 +95,17 @@ O dashboard foi pensado para poder ser apontado para um broker de produção sem
 - **HTTPS:** termine TLS num proxy reverso; Basic auth sem TLS expõe a senha.
 - **Uma réplica por vhost.** A simulação e o estado (`DATA_DIR`) são locais ao processo; não escale horizontalmente.
 - **Volume persistente** em `/app/data`: é lá que fica o registro do que o app criou (sem ele, o app perde a noção do que é "seu" e passa a tratar tudo como externo, o que é seguro).
-- **Healthcheck:** `GET /api/health` (público) responde `{ ok, amqp }`. A imagem Docker já tem `HEALTHCHECK`.
+- **Healthcheck:** `GET /api/health` (público, liveness) responde `{ ok, amqp }`. A imagem Docker já tem `HEALTHCHECK`.
+- **Readiness:** `GET /api/ready` (público) responde 200 só com AMQP conectado e Management API respondendo, e 503 caso contrário. No Kubernetes:
+
+  ```yaml
+  livenessProbe:
+    httpGet: { path: /api/health, port: 3000 }
+  readinessProbe:
+    httpGet: { path: /api/ready, port: 3000 }
+    periodSeconds: 10
+  ```
+- **Auditoria:** cada ação que altera o broker ou o estado do app (e cada tentativa negada) gera uma linha `{"type":"audit",...}` no stdout com usuário, perfil, método, caminho e resultado. Payloads nunca são registrados.
 - Em vhosts com muitas filas, as contagens em tempo real via AMQP são feitas só para as filas do app; as demais usam as estatísticas da Management API, que atualizam conforme o `collect_statistics_interval` do broker (padrão 5s).
 
 ## Desenvolvimento local

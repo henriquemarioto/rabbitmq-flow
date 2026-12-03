@@ -6,7 +6,7 @@ import { ExchangeService } from '@/application/broker/exchange-service';
 import { QueueService } from '@/application/broker/queue-service';
 import { LayoutService } from '@/application/layout/layout-service';
 import { ApplicationLifecycle } from '@/application/lifecycle';
-import type { BrokerAdmin, EventLog, MessageBus } from '@/application/ports';
+import type { AuditLog, BrokerAdmin, EventLog, MessageBus } from '@/application/ports';
 import { SCENARIOS } from '@/application/scenarios/catalog';
 import { ScenarioService } from '@/application/scenarios/scenario-service';
 import { ConsumerService } from '@/application/simulation/consumer-service';
@@ -23,6 +23,7 @@ import { ManagementBrokerAdmin } from '@/infrastructure/rabbitmq/management-brok
 import { ManagementClient } from '@/infrastructure/rabbitmq/management-client';
 import { NodeScheduler } from '@/infrastructure/system/node-scheduler';
 import { mathRandomness, shortIdGenerator, systemClock } from '@/infrastructure/system/system';
+import { JsonAuditLog } from '@/infrastructure/audit/json-audit-log';
 
 export interface Container {
   config: AppConfig;
@@ -32,6 +33,7 @@ export interface Container {
   flushState(): void;
   admin: BrokerAdmin;
   bus: MessageBus;
+  audit: AuditLog;
   events: EventLog;
   exchanges: ExchangeService;
   queues: QueueService;
@@ -55,6 +57,7 @@ function createContainer(): Container {
   const admin = new ManagementBrokerAdmin(new ManagementClient(config.management), new CounterRateTracker(), { cacheMs: config.management.cacheMs });
   const bus = new AmqpMessageBus(config.amqp);
   const guard = new AccessGuard(config.access, store.managed, admin, systemClock);
+  const audit = new JsonAuditLog(config.auditLogFile);
 
   const publisher = new MessagePublisher(bus, guard, events);
   const producers = new ProducerService({
@@ -99,10 +102,10 @@ function createContainer(): Container {
   const flushState = () => store.flush();
   const shutdown = async () => {
     flushState();
-    await bus.close();
+    await Promise.all([bus.close(), audit.flush()]);
   };
 
-  return { config, guard, shutdown, flushState, admin, bus, events, exchanges, queues, bindings, publisher, producers, consumers, layout, topology, scenarios, lifecycle };
+  return { config, guard, shutdown, flushState, admin, bus, audit, events, exchanges, queues, bindings, publisher, producers, consumers, layout, topology, scenarios, lifecycle };
 }
 
 /**

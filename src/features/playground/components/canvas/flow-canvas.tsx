@@ -42,10 +42,12 @@ export interface FlowCanvasProps {
   toolbar?: ReactNode;
   /** Há um filtro ativo: o canvas vazio mostra outra mensagem. */
   filtered?: boolean;
+  /** Somente leitura: sem conectar, apagar ou soltar itens (arrastar para organizar continua valendo). */
+  readOnly?: boolean;
 }
 
 /** Superfície do React Flow: arrastar, conectar, soltar itens da paleta. */
-export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onBeforeDelete, onCreate, status, overlay, toolbar, filtered }: FlowCanvasProps) {
+export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onBeforeDelete, onCreate, status, overlay, toolbar, filtered, readOnly = false }: FlowCanvasProps) {
   const { screenToFlowPosition } = useReactFlow();
   const { t } = useI18n();
 
@@ -57,12 +59,13 @@ export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConne
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     const kind = event.dataTransfer.getData(PALETTE_DRAG_TYPE) as NodeKind;
-    if (!kind) return;
+    if (!kind || readOnly) return;
     const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     onCreate(kind, { x: point.x - 110, y: point.y - 40 });
   };
 
   const saveLayout = (_: unknown, node: PlaygroundNode, dragged: PlaygroundNode[]) => {
+    if (readOnly) return; // posições são compartilhadas: o servidor recusaria
     const moved = dragged.length ? dragged : [node];
     playgroundApi.saveLayout(Object.fromEntries(moved.map((n) => [n.id, n.position]))).catch(() => undefined);
   };
@@ -81,7 +84,8 @@ export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConne
         isValidConnection={(c) => isValidConnection(c)}
         onBeforeDelete={onBeforeDelete}
         onNodeDragStop={saveLayout}
-        deleteKeyCode={['Delete', 'Backspace']}
+        nodesConnectable={!readOnly}
+        deleteKeyCode={readOnly ? null : ['Delete', 'Backspace']}
         defaultViewport={{ x: 40, y: 40, zoom: 0.85 }}
         minZoom={0.2}
         maxZoom={1.75}

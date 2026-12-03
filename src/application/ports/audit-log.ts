@@ -1,0 +1,22 @@
+import type { Role } from '@/domain/access';
+
+export type AuditOutcome = 'ok' | 'denied' | 'error';
+
+/**
+ * Registro de uma ação que altera (ou pode alterar) o broker ou o estado do app.
+ * Nunca inclui corpo de requisição nem payloads: só quem, o quê e o resultado.
+ */
+export interface AuditEntry {
+  ts: string;
+  user: string;
+  role: Role;
+  method: string;
+  /** Caminho da API, com o nome do recurso (ex.: `/api/queues/orders/purge`). */
+  path: string;
+  outcome: AuditOutcome;
+  status: number;
+}
+
+export interface AuditLog {
+  record(entry: AuditEntry): void;
+}

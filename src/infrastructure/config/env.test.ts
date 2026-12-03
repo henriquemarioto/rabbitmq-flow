@@ -46,7 +46,7 @@ describe('loadConfig', () => {
 
   it('exige usuário e senha de autenticação juntos', () => {
     expect(() => loadConfig({ AUTH_USERNAME: 'admin' })).toThrow(ConfigError);
-    expect(loadConfig({ AUTH_USERNAME: 'admin', AUTH_PASSWORD: 'x' }).auth).toEqual({ username: 'admin', password: 'x' });
+    expect(loadConfig({ AUTH_USERNAME: 'admin', AUTH_PASSWORD: 'x' }).auth).toEqual({ admin: { username: 'admin', password: 'x' }, viewer: null });
   });
 
   it('recusa esquemas que não são AMQP', () => {
@@ -62,5 +62,21 @@ describe('loadConfig', () => {
     expect(custom.view).toEqual({ visible: ['orders.*', 'billing'], maxResources: 50 });
     expect(custom.management.cacheMs).toBe(0);
     expect(() => loadConfig({ MAX_CANVAS_RESOURCES: '1' })).toThrow(ConfigError);
+  });
+
+  it('perfis: admin obrigatório para o leitor, nomes distintos', () => {
+    expect(loadConfig({}).auth).toBeNull();
+    expect(loadConfig({ AUTH_USERNAME: 'a', AUTH_PASSWORD: 'b', AUTH_VIEWER_USERNAME: 'v', AUTH_VIEWER_PASSWORD: 'w' }).auth).toEqual({
+      admin: { username: 'a', password: 'b' },
+      viewer: { username: 'v', password: 'w' },
+    });
+    expect(() => loadConfig({ AUTH_VIEWER_USERNAME: 'v', AUTH_VIEWER_PASSWORD: 'w' })).toThrow(ConfigError);
+    expect(() => loadConfig({ AUTH_USERNAME: 'a', AUTH_PASSWORD: 'b', AUTH_VIEWER_USERNAME: 'v' })).toThrow(ConfigError);
+    expect(() => loadConfig({ AUTH_USERNAME: 'a', AUTH_PASSWORD: 'b', AUTH_VIEWER_USERNAME: 'a', AUTH_VIEWER_PASSWORD: 'w' })).toThrow(ConfigError);
+  });
+
+  it('arquivo de auditoria opcional', () => {
+    expect(loadConfig({}).auditLogFile).toBeNull();
+    expect(loadConfig({ AUDIT_LOG_FILE: 'data/audit.jsonl' }).auditLogFile).toMatch(/data\/audit\.jsonl$/);
   });
 });

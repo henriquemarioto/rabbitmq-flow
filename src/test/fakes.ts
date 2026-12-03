@@ -100,5 +100,6 @@ export function testGuard(
 export const topologyDefaults = {
   managed: { exchanges: [], queues: [] },
   hidden: { exchanges: 0, queues: 0 },
+  session: { user: 'anonymous', role: 'admin' },
   settings: { access: DEFAULT_ACCESS, vhost: '/', managementUiUrl: null, maxResources: 300 },
 } satisfies Partial<Topology>;

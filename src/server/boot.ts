@@ -31,7 +31,10 @@ function logStartupSummary({ config }: ReturnType<typeof getContainer>): void {
   );
   if (!config.auth) {
     console.warn('⚠️  AUTH_USERNAME/AUTH_PASSWORD not set: the dashboard has NO authentication. Do not expose this port publicly.');
+  } else {
+    console.info(`Auth: admin "${config.auth.admin.username}"${config.auth.viewer ? `, viewer "${config.auth.viewer.username}"` : ''}`);
   }
+  console.info(`Audit log: stdout${config.auditLogFile ? ` + ${config.auditLogFile}` : ''}`);
   if (access.allowUnmanagedWrites && !access.readOnly) {
     console.warn('⚠️  ALLOW_UNMANAGED_WRITES=true: the dashboard can modify and delete resources it did not create.');
   }

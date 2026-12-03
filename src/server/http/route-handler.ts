@@ -1,10 +1,13 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { ZodError, type ZodType, z } from 'zod';
-import { isAppError, type ErrorCode } from '@/domain/shared/errors';
-import { format, isMessageKey, LOCALE_COOKIE, resolveLocale, translate, type Locale } from '@/i18n';
+import type { AuditOutcome } from '@/application/ports';
+import type { Session } from '@/domain/access';
+import { AppError, isAppError, type ErrorCode } from '@/domain/shared/errors';
+import { format, isMessageKey, LOCALE_COOKIE, msg, resolveLocale, translate, type Locale } from '@/i18n';
 import type { ApiErrorBody } from '@/shared/contracts';
 import { getContainer, type Container } from '../container';
+import { readSession } from './request-guard';
 
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
   VALIDATION: 400,
@@ -18,13 +21,17 @@ export interface HandlerContext<P> {
   request: Request;
   params: P;
   app: Container;
+  /** Quem fez a requisição (definido pelo proxy). */
+  session: Session;
 }
 
 type Handler<P> = (ctx: HandlerContext<P>) => Promise<unknown> | unknown;
 
 export interface RouteOptions {
-  /** Permite o método mesmo com READ_ONLY=true (ex.: salvar posições no canvas). */
+  /** Permite o método mesmo com READ_ONLY=true (ex.: salvar posições no canvas). Leitores continuam bloqueados. */
   allowInReadOnly?: boolean;
+  /** Trata um GET como escrita (ex.: espiar mensagens faz get + requeue e altera a fila). */
+  writes?: boolean;
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -36,17 +43,50 @@ type RouteSegment<P> = { params: Promise<P> };
  */
 export function route<P = Record<string, never>>(handler: Handler<P>, options: RouteOptions = {}) {
   return async (request: Request, segment?: RouteSegment<P>): Promise<Response> => {
+    const writes = options.writes === true || !SAFE_METHODS.has(request.method);
+    let app: Container | null = null;
+    let session: Session | null = null;
+    let response: Response;
     try {
-      const app = getContainer();
+      app = getContainer();
+      session = readSession(request.headers, app.config.auth !== null);
       void app.lifecycle.start();
-      if (!SAFE_METHODS.has(request.method) && !options.allowInReadOnly) app.guard.assertWritable();
+      if (writes) {
+        if (session.role === 'viewer') throw AppError.forbidden(msg('access.viewer'));
+        if (!options.allowInReadOnly) app.guard.assertWritable();
+      }
       const params = (segment ? await segment.params : {}) as P;
-      const result = await handler({ request, params, app });
-      return NextResponse.json(result ?? { ok: true });
+      const result = await handler({ request, params, app, session });
+      // Handlers que precisam de status próprio (ex.: readiness 503) devolvem a Response pronta.
+      response = result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
     } catch (error) {
-      return toErrorResponse(error, requestLocale(request));
+      response = toErrorResponse(error, requestLocale(request));
     }
+    if (writes && app && session) {
+      app.audit.record({
+        ts: new Date().toISOString(),
+        user: session.user,
+        role: session.role,
+        method: request.method,
+        path: safePath(request.url),
+        outcome: auditOutcome(response.status),
+        status: response.status,
+      });
+    }
+    return response;
   };
+}
+
+const auditOutcome = (status: number): AuditOutcome => (status < 400 ? 'ok' : status === 401 || status === 403 || status === 409 ? 'denied' : 'error');
+
+/** Caminho legível, sem query string (que pode trazer dados digitados pelo usuário). */
+function safePath(url: string): string {
+  const { pathname } = new URL(url);
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
 }
 
 export async function readBody<T extends ZodType>(request: Request, schema: T): Promise<z.output<T>> {

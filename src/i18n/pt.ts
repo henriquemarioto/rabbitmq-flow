@@ -366,4 +366,7 @@ export const pt: Dictionary = {
   'filter.truncated': '{hidden} recursos ocultos ({queues} filas, {exchanges} exchanges): o canvas mostra no máximo {limit}. Refine o filtro.',
   'canvas.noMatchTitle': 'Nada encontrado',
   'canvas.noMatchMessage': 'Nenhum recurso casa com o filtro atual.',
+  'access.viewer': 'Seu perfil é somente leitura (leitor): você pode ver, mas não alterar nada.',
+  'topbar.roleAdmin': 'admin',
+  'topbar.roleViewer': 'leitor',
 };

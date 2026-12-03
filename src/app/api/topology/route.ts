@@ -2,7 +2,10 @@ import { parsePatternList } from '@/domain/shared/patterns';
 import { readQuery, route } from '@/server/http/route-handler';
 import { topologyQuerySchema } from '@/shared/api/schemas';
 
-export const GET = route(({ app, request }) => {
+import type { Topology } from '@/shared/contracts';
+
+export const GET = route(async ({ app, request, session }): Promise<Topology> => {
   const { system, filter, scope } = readQuery(request, topologyQuerySchema);
-  return app.topology.execute({ includeSystem: system === '1', search: parsePatternList(filter), managedOnly: scope === 'managed' });
+  const topology = await app.topology.execute({ includeSystem: system === '1', search: parsePatternList(filter), managedOnly: scope === 'managed' });
+  return { ...topology, session };
 });

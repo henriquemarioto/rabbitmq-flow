@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/i18n/react';
 import { Button, CodeBlock, KeyValue, Section } from '@/ui';
+import { useAccess } from '../../commands/access-context';
 import { useCommands } from '../../commands/commands-context';
 import type { ProducerNode } from '../../model/graph-types';
 import { NODE_COLORS } from '../../model/theme';
@@ -14,6 +15,7 @@ export function ProducerInspector({ node }: { node: ProducerNode }) {
   const commands = useCommands();
   const { producer } = node.data;
   const { t } = useI18n();
+  const { readOnly } = useAccess();
   const routingKey = producer.target?.type === 'queue' ? producer.target.name : producer.routingKey || t('common.emptyValue');
 
   return (
@@ -34,19 +36,19 @@ export function ProducerInspector({ node }: { node: ProducerNode }) {
         <CodeBlock>{producer.payload}</CodeBlock>
       </Section>
       <div className={styles.actions}>
-        <Button variant={producer.running ? 'dark' : 'success'} block onClick={() => commands.producer.toggle(producer.id, !producer.running)}>
+        <Button variant={producer.running ? 'dark' : 'success'} block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => commands.producer.toggle(producer.id, !producer.running)}>
           {producer.running ? `■ ${t('common.stop')}` : `▶ ${t('node.producer.continuous')}`}
         </Button>
-        <Button block onClick={() => commands.producer.publish(producer.id, 1)}>
+        <Button block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => commands.producer.publish(producer.id, 1)}>
           {t('inspector.publishOne')}
         </Button>
-        <Button block onClick={() => commands.producer.publish(producer.id, BURST)}>
+        <Button block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => commands.producer.publish(producer.id, BURST)}>
           {t('inspector.publishBurst', { count: BURST })}
         </Button>
-        <Button variant="accent" block onClick={() => void commands.producer.edit(producer)}>
+        <Button variant="accent" block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => void commands.producer.edit(producer)}>
           {t('common.edit')}
         </Button>
-        <Button variant="danger" block onClick={() => void commands.removeNodes([node])}>
+        <Button variant="danger" block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => void commands.removeNodes([node])}>
           {t('inspector.removeProducer')}
         </Button>
       </div>

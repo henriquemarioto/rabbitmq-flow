@@ -1,5 +1,5 @@
 import { DEFAULT_ACCESS, deleteDenial, modifyDenial, readOnlyDenial, type AccessSettings, type ResourceKind } from '@/domain/access';
-import type { Message } from '@/i18n';
+import { msg, type Message } from '@/i18n';
 import type { Topology } from '@/shared/contracts';
 
 /**
@@ -8,6 +8,7 @@ import type { Topology } from '@/shared/contracts';
  */
 export interface AccessView {
   settings: AccessSettings;
+  /** Motivo pelo qual nada pode ser alterado (READ_ONLY ou perfil leitor), ou `null`. */
   readOnly: string | null;
   isManaged(kind: ResourceKind, name: string): boolean;
   /** Motivo pelo qual o recurso não pode ser alterado, ou `null`. */
@@ -25,11 +26,13 @@ export function buildAccess(topology: Topology | null, format: (message: Message
   };
   const isManaged = (kind: ResourceKind, name: string) => managed[kind].has(name);
   const text = (message: Message | null) => (message ? format(message) : null);
+  // O servidor recusa qualquer escrita do leitor; o cliente espelha isso desabilitando tudo.
+  const viewer = topology?.session.role === 'viewer' ? msg('access.viewer') : null;
   return {
     settings,
-    readOnly: text(readOnlyDenial(settings)),
+    readOnly: text(readOnlyDenial(settings) ?? viewer),
     isManaged,
-    modify: (kind, name) => text(modifyDenial(settings, { kind, name, managed: isManaged(kind, name) })),
-    destroy: (kind, name) => text(deleteDenial(settings, { kind, name, managed: isManaged(kind, name) })),
+    modify: (kind, name) => text(readOnlyDenial(settings) ?? viewer ?? modifyDenial(settings, { kind, name, managed: isManaged(kind, name) })),
+    destroy: (kind, name) => text(readOnlyDenial(settings) ?? viewer ?? deleteDenial(settings, { kind, name, managed: isManaged(kind, name) })),
   };
 }

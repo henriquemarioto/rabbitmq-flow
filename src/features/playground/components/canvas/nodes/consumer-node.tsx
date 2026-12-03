@@ -4,6 +4,7 @@ import type { NodeProps } from '@xyflow/react';
 import { memo } from 'react';
 import { useI18n } from '@/i18n/react';
 import { ConsumerIcon, StatusDot } from '@/ui';
+import { useAccess } from '../../../commands/access-context';
 import { useCommands } from '../../../commands/commands-context';
 import { HANDLES } from '../../../model/connection-rules';
 import { compact } from '../../../model/format';
@@ -16,6 +17,7 @@ export const ConsumerNode = memo(function ConsumerNode({ data: { consumer }, sel
   const { consumer: commands } = useCommands();
   const { stats } = consumer;
   const { t } = useI18n();
+  const { readOnly } = useAccess();
   return (
     <NodeCard
       kind="Consumer"
@@ -54,11 +56,11 @@ export const ConsumerNode = memo(function ConsumerNode({ data: { consumer }, sel
       </div>
       <div className={s.actions}>
         {consumer.active ? (
-          <NodeButton variant="dark" title={t('node.consumer.stop')} onClick={() => commands.toggle(consumer.id, false)}>
+          <NodeButton denied={readOnly} variant="dark" title={t('node.consumer.stop')} onClick={() => commands.toggle(consumer.id, false)}>
             ■ {t('common.stop')}
           </NodeButton>
         ) : (
-          <NodeButton variant="success" title={t('node.consumer.start')} onClick={() => commands.toggle(consumer.id, true)}>
+          <NodeButton denied={readOnly} variant="success" title={t('node.consumer.start')} onClick={() => commands.toggle(consumer.id, true)}>
             ▶ {t('node.consumer.consume')}
           </NodeButton>
         )}

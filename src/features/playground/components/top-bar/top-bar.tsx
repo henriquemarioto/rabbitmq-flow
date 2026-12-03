@@ -50,6 +50,11 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }:
             {t('topbar.readOnly')}
           </Badge>
         )}
+        {topology && topology.session.user !== 'anonymous' && (
+          <Badge tone="outline" title={t(topology.session.role === 'viewer' ? 'topbar.roleViewer' : 'topbar.roleAdmin')}>
+            {topology.session.user} · {t(topology.session.role === 'viewer' ? 'topbar.roleViewer' : 'topbar.roleAdmin')}
+          </Badge>
+        )}
         {topology && (
           <Badge mono tone="outline" title="Virtual host">
             vhost {topology.settings.vhost}

@@ -133,6 +133,7 @@ function Workspace() {
             overlay={topology && <BrokerStats topology={topology} />}
             toolbar={topology && <FilterBar filter={view.filter} onChange={view.setFilter} topology={topology} />}
             filtered={isFiltering(view.applied)}
+            readOnly={!!access.readOnly}
           />
         </main>
         {selection && (

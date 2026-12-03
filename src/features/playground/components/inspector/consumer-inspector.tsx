@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/i18n/react';
 import { Button, KeyValue, Section } from '@/ui';
+import { useAccess } from '../../commands/access-context';
 import { useCommands } from '../../commands/commands-context';
 import type { ConsumerNode } from '../../model/graph-types';
 import { NODE_COLORS } from '../../model/theme';
@@ -12,6 +13,7 @@ export function ConsumerInspector({ node }: { node: ConsumerNode }) {
   const commands = useCommands();
   const { consumer } = node.data;
   const { t } = useI18n();
+  const { readOnly } = useAccess();
 
   return (
     <>
@@ -32,13 +34,13 @@ export function ConsumerInspector({ node }: { node: ConsumerNode }) {
         <KeyValue label="Requeue" value={consumer.stats.requeued} />
       </Section>
       <div className={styles.actions}>
-        <Button variant={consumer.active ? 'dark' : 'success'} block onClick={() => commands.consumer.toggle(consumer.id, !consumer.active)}>
+        <Button variant={consumer.active ? 'dark' : 'success'} block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => commands.consumer.toggle(consumer.id, !consumer.active)}>
           {consumer.active ? `■ ${t('common.stop')}` : `▶ ${t('node.consumer.consume')}`}
         </Button>
-        <Button variant="accent" block onClick={() => void commands.consumer.edit(consumer)}>
+        <Button variant="accent" block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => void commands.consumer.edit(consumer)}>
           {t('common.edit')}
         </Button>
-        <Button variant="danger" block onClick={() => void commands.removeNodes([node])}>
+        <Button variant="danger" block disabled={!!readOnly} title={readOnly ?? undefined} onClick={() => void commands.removeNodes([node])}>
           {t('inspector.removeConsumer')}
         </Button>
       </div>

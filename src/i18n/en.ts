@@ -364,4 +364,7 @@ export const en = {
   'filter.truncated': '{hidden} resources hidden ({queues} queues, {exchanges} exchanges): the canvas shows at most {limit}. Refine the filter.',
   'canvas.noMatchTitle': 'Nothing matches',
   'canvas.noMatchMessage': 'No resource matches the current filter.',
+  'access.viewer': 'Your profile is read-only (viewer): you can look, but not change anything.',
+  'topbar.roleAdmin': 'admin',
+  'topbar.roleViewer': 'viewer',
 } as const;

@@ -2,7 +2,7 @@
  * Contratos (DTOs) trocados entre a API HTTP e o frontend.
  * Apenas tipos: nenhum código de servidor vaza para o bundle do cliente.
  */
-import type { AccessSettings } from '@/domain/access';
+import type { AccessSettings, Session } from '@/domain/access';
 import type { Message } from '@/i18n';
 import type { Binding, BrokerOverview, Exchange, PeekedMessage, Queue } from '@/domain/broker';
 import type { AppEvent } from '@/domain/events/app-event';
@@ -25,6 +25,8 @@ export interface Topology {
   /** Recursos que casaram com o filtro mas ficaram fora por causa do limite do canvas. */
   hidden: { exchanges: number; queues: number };
   settings: DashboardSettings;
+  /** Quem está vendo (o leitor não pode alterar nada). */
+  session: Session;
 }
 
 /** Configuração do servidor relevante para a UI (sem segredos). */
@@ -51,6 +53,13 @@ export interface ScenarioSummary {
 export interface Health {
   ok: true;
   amqp: boolean;
+}
+
+/** Readiness: pronto só com AMQP conectado e Management API respondendo. */
+export interface Readiness {
+  ready: boolean;
+  amqp: boolean;
+  management: boolean;
 }
 
 export interface ApiErrorBody {
