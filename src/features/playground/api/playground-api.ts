@@ -1,4 +1,4 @@
-import type { MoveResult } from '@/domain/broker';
+import type { ImportResult, MoveResult } from '@/domain/broker';
 import type { Layout } from '@/domain/layout';
 import type {
   BindingInput,
@@ -24,6 +24,9 @@ type Ok = { ok: true };
 export const playgroundApi = {
   /** `query` vem de `filterQuery` (busca e escopo). */
   topology: (query = '') => request<Topology>('GET', `/topology${query}`),
+  /** URL de download da exportação (o navegador baixa direto, com a mesma autenticação). */
+  exportUrl: (query = '') => `/api/topology/export${query}`,
+  importTopology: (snapshot: unknown) => request<ImportResult>('POST', '/topology/import', snapshot),
   saveLayout: (positions: Layout) => request<Ok>('PUT', '/layout', positions),
 
   events: {

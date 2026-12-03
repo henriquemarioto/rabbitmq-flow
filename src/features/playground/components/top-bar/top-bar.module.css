@@ -1,8 +1,9 @@
 .bar {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 18px;
   height: 100%;
+  white-space: nowrap;
   padding: 0 18px;
   border-bottom: var(--border);
   background: var(--orange);
@@ -15,6 +16,7 @@
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  flex-shrink: 0;
 }
 
 .brand b {
@@ -26,9 +28,15 @@
   display: inline-block;
 }
 
+/* Contadores que não cabem quebram para uma segunda linha escondida (somem inteiros, nunca cortados). */
 .stats {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding: 2px 3px 0 0;
+  overflow: hidden;
 }
 
 .stat {
@@ -51,6 +59,7 @@
   align-items: center;
   gap: 10px;
   margin-left: auto;
+  flex-shrink: 0;
 }
 
 .connection {

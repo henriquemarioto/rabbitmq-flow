@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { LOCALES } from '@/i18n';
 import { useI18n } from '@/i18n/react';
 import type { Topology } from '@/shared/contracts';
@@ -20,9 +20,13 @@ interface TopBarProps {
   onReset(): void;
   alerts: readonly QueueAlert[];
   onFocusNode(nodeId: string): void;
+  /** Link de download da exportação (com o filtro atual). */
+  exportHref: string;
+  onImport(file: File): void;
 }
 
-export function TopBar({ topology, online, busy, readOnly, onFitView, onReset, alerts, onFocusNode }: TopBarProps) {
+export function TopBar({ topology, online, busy, readOnly, onFitView, onReset, alerts, onFocusNode, exportHref, onImport }: TopBarProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const managementUrl = topology?.settings.managementUiUrl ?? null;
   const [helpOpen, setHelpOpen] = useState(false);
   const { t, locale, setLocale } = useI18n();
@@ -90,6 +94,23 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset, a
             Management UI ↗
           </ButtonLink>
         )}
+        <ButtonLink size="sm" href={exportHref} download title={t('topbar.exportTitle')}>
+          {t('topbar.export')}
+        </ButtonLink>
+        <Button size="sm" onClick={() => fileInput.current?.click()} disabled={busy || !!readOnly} title={readOnly ?? t('topbar.importTitle')}>
+          {t('topbar.import')}
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = ''; // permite escolher o mesmo arquivo de novo
+            if (file) onImport(file);
+          }}
+        />
         <Button size="sm" variant="accent" onClick={onFitView}>
           {t('topbar.fit')}
         </Button>

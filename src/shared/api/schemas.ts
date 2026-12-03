@@ -1,6 +1,6 @@
 /** Schemas de entrada da API, compartilhados: o servidor valida com eles e o cliente usa seus tipos. */
 import { z } from 'zod';
-import { DESTINATION_TYPES, EXCHANGE_TYPES, MOVE_LIMIT, QUEUE_OVERFLOW_POLICIES, QUEUE_TYPES, type QueueSpec } from '@/domain/broker';
+import { DESTINATION_TYPES, EXCHANGE_TYPES, MOVE_LIMIT, QUEUE_OVERFLOW_POLICIES, QUEUE_TYPES, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, type QueueSpec } from '@/domain/broker';
 import { NODE_KINDS } from '@/domain/layout';
 import { FAIL_ACTIONS, PRODUCER_TARGET_TYPES } from '@/domain/simulation';
 
@@ -109,7 +109,7 @@ export const producerPatchSchema = producerSettingsSchema.partial();
 
 export const burstSchema = z.object({ count: publishCount });
 
-const consumerSettingsSchema = z.object({
+export const consumerSettingsSchema = z.object({
   name: z.string().trim().min(1, 'validation.nameRequired').max(100),
   queue: patchable(z.string().trim()),
   prefetch: z.coerce.number().int().min(0).max(1000),
@@ -145,6 +145,45 @@ export const topologyQuerySchema = z.object({
   scope: z.enum(['all', 'managed']).default('all'),
   clients: z.enum(['0', '1']).default('1'),
 });
+
+// ------------------------------------------------------------------ exportar / importar
+
+const position = z.object({ x: z.number().finite(), y: z.number().finite() });
+const positions = z.record(z.string(), position).default({});
+
+const queueSpecSchema = z.object({
+  name: resourceName,
+  type: z.enum(QUEUE_TYPES).default('classic'),
+  durable: z.boolean().default(true),
+  autoDelete: z.boolean().default(false),
+  messageTtl: optionalCount,
+  maxLength: optionalCount,
+  overflow: nullable(z.enum(QUEUE_OVERFLOW_POLICIES)),
+  maxPriority: priority,
+  deliveryLimit: optionalCount,
+  singleActiveConsumer: z.boolean().default(false),
+  expires: nullable(z.coerce.number().int().positive()),
+  deadLetter: deadLetterSchema.nullable().default(null),
+}) satisfies z.ZodType<QueueSpec, unknown>;
+
+/** Arquivo gerado por `GET /api/topology/export`. Limites protegem o servidor de arquivos gigantes. */
+export const snapshotSchema = z.object({
+  format: z.literal(SNAPSHOT_FORMAT),
+  version: z.literal(SNAPSHOT_VERSION),
+  exportedAt: z.string().default(''),
+  vhost: z.string().default(''),
+  exchanges: z.array(exchangeSpecSchema).max(5000).default([]),
+  queues: z.array(queueSpecSchema).max(5000).default([]),
+  bindings: z.array(bindingSpecSchema).max(20_000).default([]),
+  producers: z
+    .array(producerSettingsSchema.extend({ priority, expiration: optionalCount, rate: z.coerce.number().positive().default(1) }))
+    .max(500)
+    .default([]),
+  consumers: z.array(consumerSettingsSchema.extend({ queue: optionalName })).max(500).default([]),
+  layout: z.object({ exchanges: positions, queues: positions, producers: positions, consumers: positions }).default({ exchanges: {}, queues: {}, producers: {}, consumers: {} }),
+});
+
+export const exportQuerySchema = z.object({ filter: z.string().max(500).default(''), scope: z.enum(['all', 'managed']).default('all') });
 
 // ------------------------------------------------------------------ tipos de entrada (lado cliente)
 

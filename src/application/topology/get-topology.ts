@@ -32,6 +32,8 @@ export interface TopologyQuery {
   managedOnly?: boolean;
   /** Incluir aplicações reais conectadas (consumers/publishers). */
   includeClients?: boolean;
+  /** Ignorar o limite do canvas (exportação: nada pode ficar de fora em silêncio). */
+  unlimited?: boolean;
 }
 
 /**
@@ -66,7 +68,7 @@ export class GetTopology {
         search,
         managedOnly,
         managed: { exchanges: managedExchanges, queues: managedQueues },
-        limit: this.deps.view.maxResources,
+        limit: options.unlimited ? Number.MAX_SAFE_INTEGER : this.deps.view.maxResources,
       },
     );
 

@@ -13,6 +13,8 @@ import { useCreationCommand } from '../commands/use-creation-commands';
 import { useEntityCommands } from '../commands/use-entity-commands';
 import { useRemovalCommands } from '../commands/use-removal-commands';
 import { useScenarioCommands } from '../commands/use-scenario-commands';
+import { useImportCommand } from '../commands/use-transfer-commands';
+import { playgroundApi } from '../api/playground-api';
 import { useCommandRunner } from '../hooks/use-command-runner';
 import { useEventFeed } from '../hooks/use-event-feed';
 import { usePlaygroundGraph } from '../hooks/use-playground-graph';
@@ -22,7 +24,7 @@ import { buildAccess } from '../model/access';
 import { collectAlerts } from '../model/alerts';
 import type { FlowEdge, PlaygroundNode } from '../model/graph-types';
 import { getSelection } from '../model/selection';
-import { isFiltering } from '../model/view-filter';
+import { filterQuery, isFiltering } from '../model/view-filter';
 import { BrokerStats } from './canvas/broker-stats';
 import { FilterBar } from './canvas/filter-bar';
 import { FlowCanvas } from './canvas/flow-canvas';
@@ -69,6 +71,7 @@ function Workspace() {
   const commands = useMemo<PlaygroundCommands>(() => ({ ...entityCommands, ...removalCommands }), [entityCommands, removalCommands]);
   const createNode = useCreationCommand(deps);
   const connect = useConnectionCommand(deps);
+  const importTopology = useImportCommand(deps);
   const { busy, loadScenario, resetAll } = useScenarioCommands({ ...deps, clearGraph: graph.clear, fitView: fit });
 
   // ------------------------------------------------------------------ dados auxiliares
@@ -123,6 +126,8 @@ function Workspace() {
             onReset={() => void resetAll()}
             alerts={alerts}
             onFocusNode={focusNode}
+            exportHref={playgroundApi.exportUrl(filterQuery(view.applied))}
+            onImport={(file) => void importTopology(file)}
           />
         </div>
         <div className={styles.side}>

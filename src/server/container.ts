@@ -14,6 +14,7 @@ import { ConsumerService } from '@/application/simulation/consumer-service';
 import { MessagePublisher } from '@/application/simulation/message-publisher';
 import { ProducerService } from '@/application/simulation/producer-service';
 import { GetTopology } from '@/application/topology/get-topology';
+import { TopologyTransfer } from '@/application/topology/topology-transfer';
 import { loadConfig, type AppConfig } from '@/infrastructure/config/env';
 import { InMemoryEventLog } from '@/infrastructure/events/in-memory-event-log';
 import { JsonStateFile } from '@/infrastructure/persistence/json-state-file';
@@ -45,6 +46,7 @@ export interface Container {
   consumers: ConsumerService;
   layout: LayoutService;
   topology: GetTopology;
+  transfer: TopologyTransfer;
   scenarios: ScenarioService;
   lifecycle: ApplicationLifecycle;
 }
@@ -100,6 +102,19 @@ function createContainer(): Container {
     view: config.view,
     connectionName: config.amqp.connectionName,
   });
+  const transfer = new TopologyTransfer({
+    topology,
+    admin,
+    guard,
+    exchanges,
+    queues,
+    bindings,
+    producers,
+    consumers,
+    layout,
+    vhost: config.management.vhost,
+    now: () => systemClock.now(),
+  });
   const scenarios = new ScenarioService(SCENARIOS, { exchanges, queues, bindings, producers, consumers, layout }, new BrokerReset(admin, guard));
   const lifecycle = new ApplicationLifecycle({ bus, guard, events, producers, consumers });
 
@@ -109,7 +124,7 @@ function createContainer(): Container {
     await Promise.all([bus.close(), audit.flush()]);
   };
 
-  return { config, guard, shutdown, flushState, admin, bus, audit, events, exchanges, queues, mover, bindings, publisher, producers, consumers, layout, topology, scenarios, lifecycle };
+  return { config, guard, shutdown, flushState, admin, bus, audit, events, exchanges, queues, mover, bindings, publisher, producers, consumers, layout, topology, transfer, scenarios, lifecycle };
 }
 
 /**

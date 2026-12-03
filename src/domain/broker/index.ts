@@ -7,3 +7,4 @@ export * from './topology-view';
 export * from './move';
 export * from './client';
 export * from './alerts';
+export * from './snapshot';
