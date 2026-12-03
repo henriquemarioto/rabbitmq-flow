@@ -1,0 +1,19 @@
+# Dashboard apontando para um RabbitMQ que já existe (cloud, cluster da empresa etc.).
+#   cp .env.example .env   # preencha RABBITMQ_URL, RABBITMQ_MGMT_URL, AUTH_*, proteções
+#   docker compose -f docker-compose.external.yml up -d --build
+services:
+  app:
+    build: .
+    container_name: rabbitmq-playground
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+    volumes:
+      - app-data:/app/data
+    ports:
+      # Troque para "8080:3000" apenas se houver autenticação (AUTH_*) ou um proxy na frente.
+      - "127.0.0.1:8080:3000"
+    restart: unless-stopped
+
+volumes:
+  app-data:

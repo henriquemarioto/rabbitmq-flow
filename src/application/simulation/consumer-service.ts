@@ -1,0 +1,162 @@
+import { AppError } from '@/domain/shared/errors';
+import { applyConsumerPatch, createConsumer, type Consumer, type ConsumerPatch, type ConsumerSettings, type Randomness } from '@/domain/simulation';
+import type { ConsumerView } from '@/shared/contracts';
+import type { AccessGuard } from '../access/access-guard';
+import type { ConsumerRepository, EventLog, IdGenerator, MessageBus, Scheduler } from '../ports';
+import { ConsumerWorker } from './consumer-worker';
+
+export interface ConsumerServiceDeps {
+  repository: ConsumerRepository;
+  bus: MessageBus;
+  guard: AccessGuard;
+  scheduler: Scheduler;
+  events: EventLog;
+  ids: IdGenerator;
+  random: Randomness;
+}
+
+/** Mensagens entregues e ainda sem ack, por fila. */
+export interface InflightTracker {
+  inflightByQueue(): Record<string, number>;
+}
+
+/** Casos de uso dos consumers simulados. */
+export class ConsumerService implements InflightTracker {
+  private readonly workers = new Map<string, ConsumerWorker>();
+
+  constructor(private readonly deps: ConsumerServiceDeps) {}
+
+  list(): ConsumerView[] {
+    return this.deps.repository.list().map((c) => ({ ...c, active: this.workers.has(c.id) }));
+  }
+
+  create(input: Partial<ConsumerSettings>): Consumer {
+    if (input.queue) this.assertCanConsume(input.queue);
+    const consumer = createConsumer(this.deps.ids.next(), input);
+    this.deps.repository.save(consumer);
+    return consumer;
+  }
+
+  async update(id: string, patch: ConsumerPatch): Promise<Consumer> {
+    if (patch.queue) this.assertCanConsume(patch.queue);
+    const { consumer, needsRestart } = applyConsumerPatch(this.get(id), patch);
+    this.deps.repository.save(consumer);
+    if (needsRestart && this.workers.has(id)) {
+      await this.closeWorker(id);
+      if (consumer.queue) await this.start(id);
+      else this.setRunning(id, false);
+    }
+    return this.get(id);
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.closeWorker(id);
+    this.deps.repository.delete(id);
+  }
+
+  async start(id: string): Promise<void> {
+    const consumer = this.get(id);
+    if (!consumer.queue) throw AppError.precondition('Conecte o consumer a uma fila primeiro');
+    if (this.workers.has(id)) return;
+    this.assertCanConsume(consumer.queue);
+
+    const worker = new ConsumerWorker(id, consumer.queue, this.deps);
+    this.workers.set(id, worker);
+    try {
+      const subscription = await this.deps.bus.consume(
+        consumer.queue,
+        { prefetch: consumer.prefetch, autoAck: consumer.autoAck, tag: `demo.${consumer.name}.${id}` },
+        {
+          onMessage: (delivery) => worker.handle(delivery),
+          onCancel: () => this.handleCancel(id),
+          onError: (error) => this.deps.events.record({ type: 'error', source: consumer.name, text: error.message }),
+        },
+      );
+      worker.attach(subscription);
+    } catch (error) {
+      this.workers.delete(id);
+      this.setRunning(id, false);
+      throw AppError.precondition((error as Error).message);
+    }
+    this.setRunning(id, true);
+    const ack = consumer.autoAck ? 'auto-ack' : 'ack manual';
+    this.log(consumer.name, `Consumindo de "${consumer.queue}" (prefetch=${consumer.prefetch}, ${ack})`);
+  }
+
+  async stop(id: string): Promise<void> {
+    const wasActive = this.workers.has(id);
+    await this.closeWorker(id);
+    const consumer = this.setRunning(id, false);
+    if (consumer && wasActive) this.log(consumer.name, 'Consumer parado');
+  }
+
+  async stopAll(): Promise<void> {
+    await Promise.all([...this.workers.keys()].map((id) => this.stop(id)));
+  }
+
+  /** Desconecta o consumer da fila (parando o consumo). */
+  async detach(id: string): Promise<void> {
+    await this.stop(id);
+    await this.update(id, { queue: null });
+  }
+
+  /** Reinicia os consumers que deveriam estar ativos (boot e reconexão). */
+  async resume(): Promise<void> {
+    const pending = this.deps.repository.list().filter((c) => c.running && !this.workers.has(c.id));
+    await Promise.all(
+      pending.map((c) =>
+        this.start(c.id).catch((error: Error) => this.deps.events.record({ type: 'error', source: c.name, text: error.message })),
+      ),
+    );
+  }
+
+  /** A conexão caiu: os canais morreram junto, mas a intenção (`running`) é preservada. */
+  forgetWorkers(): void {
+    this.workers.clear();
+  }
+
+  inflightByQueue(): Record<string, number> {
+    const result: Record<string, number> = {};
+    for (const worker of this.workers.values()) result[worker.queue] = (result[worker.queue] ?? 0) + worker.inflight;
+    return result;
+  }
+
+  /** Consumir remove mensagens da fila (ack/nack sem requeue): exige permissão de alteração. */
+  private assertCanConsume(queue: string): void {
+    this.deps.guard.assertCanModify('queue', queue);
+  }
+
+  private handleCancel(id: string): void {
+    const worker = this.workers.get(id);
+    this.workers.delete(id);
+    void worker?.close();
+    const consumer = this.setRunning(id, false);
+    if (consumer) {
+      this.deps.events.record({ type: 'error', source: consumer.name, text: `Consumo cancelado pelo broker (fila "${consumer.queue}" removida?)` });
+    }
+  }
+
+  private async closeWorker(id: string): Promise<void> {
+    const worker = this.workers.get(id);
+    this.workers.delete(id);
+    await worker?.close();
+  }
+
+  private setRunning(id: string, running: boolean): Consumer | undefined {
+    const consumer = this.deps.repository.find(id);
+    if (!consumer) return undefined;
+    const next = { ...consumer, running };
+    this.deps.repository.save(next);
+    return next;
+  }
+
+  private get(id: string): Consumer {
+    const consumer = this.deps.repository.find(id);
+    if (!consumer) throw AppError.notFound('Consumer não encontrado');
+    return consumer;
+  }
+
+  private log(source: string, text: string): void {
+    this.deps.events.record({ type: 'info', source, text });
+  }
+}

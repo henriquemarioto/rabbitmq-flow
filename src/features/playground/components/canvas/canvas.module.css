@@ -1,0 +1,22 @@
+.canvas {
+  position: relative;
+  height: 100%;
+  background: var(--paper);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+}
+
+.overlayCard {
+  padding: 8px 24px;
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  background: var(--surface);
+  transform: rotate(-1.5deg);
+}

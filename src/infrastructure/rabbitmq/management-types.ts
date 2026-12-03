@@ -1,0 +1,59 @@
+/** Formato (parcial) das respostas da Management HTTP API. */
+type MessageStats = Partial<Record<'publish' | 'publish_in' | 'publish_out' | 'deliver_get' | 'ack' | 'redeliver', number>> & {
+  publish_details?: { rate: number };
+  deliver_get_details?: { rate: number };
+};
+
+export interface MgmtExchange {
+  name: string;
+  type: string;
+  durable: boolean;
+  auto_delete: boolean;
+  internal: boolean;
+  arguments?: Record<string, unknown>;
+  message_stats?: MessageStats;
+}
+
+export interface MgmtQueue {
+  name: string;
+  type?: string;
+  state?: string;
+  durable: boolean;
+  auto_delete: boolean;
+  exclusive: boolean;
+  arguments?: Record<string, unknown>;
+  policy?: string | null;
+  effective_policy_definition?: Record<string, unknown>;
+  messages_ready?: number;
+  messages_unacknowledged?: number;
+  consumers?: number;
+  message_stats?: MessageStats;
+}
+
+export interface MgmtBinding {
+  source: string;
+  destination: string;
+  destination_type: 'queue' | 'exchange';
+  routing_key: string;
+  arguments?: Record<string, unknown>;
+  properties_key: string;
+}
+
+export interface MgmtPolicy {
+  name: string;
+}
+
+export interface MgmtMessage {
+  payload: string;
+  routing_key: string;
+  exchange: string;
+  redelivered: boolean;
+  properties?: { headers?: Record<string, unknown> };
+}
+
+export interface MgmtOverview {
+  rabbitmq_version: string;
+  node: string;
+  queue_totals?: { messages?: number; messages_ready?: number; messages_unacknowledged?: number };
+  message_stats?: MessageStats;
+}

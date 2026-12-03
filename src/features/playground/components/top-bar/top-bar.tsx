@@ -1,0 +1,91 @@
+'use client';
+
+import { useState } from 'react';
+import type { Topology } from '@/shared/contracts';
+import { Badge, Button, ButtonLink, LogoIcon, StatusDot } from '@/ui';
+import { HelpDialog } from '../help/help-dialog';
+import styles from './top-bar.module.css';
+
+interface TopBarProps {
+  topology: Topology | null;
+  online: boolean;
+  busy: boolean;
+  /** Motivo do modo somente leitura, ou `null`. */
+  readOnly: string | null;
+  onFitView(): void;
+  onReset(): void;
+}
+
+export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }: TopBarProps) {
+  const managementUrl = topology?.settings.managementUiUrl ?? null;
+  const [helpOpen, setHelpOpen] = useState(false);
+  const connected = online && !!topology?.connected;
+  const status = !online ? 'Servidor offline' : connected ? 'Conectado ao broker' : 'Aguardando broker…';
+  const totals = topology?.queues.reduce((acc, q) => ({ ready: acc.ready + q.ready, unacked: acc.unacked + q.unacked }), { ready: 0, unacked: 0 });
+
+  return (
+    <header className={styles.bar}>
+      <div className={styles.brand}>
+        <LogoIcon size={32} />
+        <span>
+          RabbitMQ <b>Playground</b>
+        </span>
+      </div>
+
+      {topology && totals && (
+        <div className={styles.stats}>
+          <Stat value={topology.exchanges.length} label="exchanges" />
+          <Stat value={topology.queues.length} label="filas" />
+          <Stat value={totals.ready} label="ready" />
+          <Stat value={totals.unacked} label="unacked" />
+        </div>
+      )}
+
+      <div className={styles.right}>
+        {readOnly && (
+          <Badge color="yellow" title={readOnly}>
+            Somente leitura
+          </Badge>
+        )}
+        {topology && (
+          <Badge mono tone="outline" title="Virtual host">
+            vhost {topology.settings.vhost}
+          </Badge>
+        )}
+        <span className={styles.connection}>
+          <StatusDot state={connected ? 'on' : 'off'} />
+          {status}
+        </span>
+        <Button size="sm" onClick={() => setHelpOpen(true)}>
+          Ajuda
+        </Button>
+        {managementUrl && (
+          <ButtonLink size="sm" href={managementUrl} target="_blank" rel="noreferrer">
+            Management UI ↗
+          </ButtonLink>
+        )}
+        <Button size="sm" variant="accent" onClick={onFitView}>
+          Centralizar
+        </Button>
+        <Button
+          size="sm"
+          variant="dark"
+          onClick={onReset}
+          disabled={busy || !!readOnly}
+          title={readOnly ?? 'Apaga só o que foi criado por este dashboard'}
+        >
+          Limpar o que criei
+        </Button>
+      </div>
+      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
+    </header>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <span className={styles.stat}>
+      <b>{value}</b> {label}
+    </span>
+  );
+}

@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+/data
+*.tsbuildinfo
+next-env.d.ts
+coverage
+
+# Segredos: nunca commite arquivos .env (use o .env.example como modelo)
+.env
+.env.*
+!.env.example

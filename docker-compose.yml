@@ -1,0 +1,41 @@
+# Ambiente de demonstração: RabbitMQ local + dashboard.
+# Para usar um RabbitMQ existente, veja docker-compose.external.yml.
+services:
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: rabbitmq-demo-broker
+    hostname: rabbitmq
+    ports:
+      # Só em localhost: não expõe o broker (guest/guest) para a rede.
+      - "127.0.0.1:5672:5672"     # AMQP
+      - "127.0.0.1:15672:15672"   # Management UI (guest/guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/90-demo.conf:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  app:
+    build: .
+    container_name: rabbitmq-demo-app
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
+      RABBITMQ_MGMT_URL: http://rabbitmq:15672
+      MANAGEMENT_UI_URL: http://localhost:15672
+    volumes:
+      - app-data:/app/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:3000"
+
+volumes:
+  rabbitmq-data:
+  app-data:

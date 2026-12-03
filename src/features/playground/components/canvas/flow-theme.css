@@ -1,0 +1,47 @@
+/* Ajustes globais do React Flow para o tema neobrutalista. */
+.react-flow__controls {
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  width: 30px;
+  height: 30px;
+  border-bottom: var(--border-thin);
+  background: var(--surface);
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--yellow);
+}
+
+.react-flow__controls-button svg {
+  fill: var(--ink);
+}
+
+.react-flow__minimap {
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.react-flow__handle.connectingto {
+  background: var(--yellow) !important;
+}
+
+.react-flow__handle.valid {
+  box-shadow: 0 0 0 4px var(--green);
+}
+
+.react-flow__selection {
+  background: rgba(255, 210, 63, 0.15);
+  border: 2px dashed var(--ink);
+}

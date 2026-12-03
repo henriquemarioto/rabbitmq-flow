@@ -1,0 +1,257 @@
+import type { BrokerAdmin } from '@/application/ports';
+import {
+  DLX_POLICY_PREFIX,
+  EXCHANGE_TYPES,
+  QUEUE_TYPES,
+  isSystemExchange,
+  readDeaths,
+  type Binding,
+  type BindingRef,
+  type BindingSpec,
+  type BrokerOverview,
+  type DeadLetterSpec,
+  type Exchange,
+  type ExchangeSpec,
+  type ExchangeType,
+  type PeekedMessage,
+  type Queue,
+  type QueueSpec,
+  type QueueType,
+} from '@/domain/broker';
+import type { ResourceKind } from '@/domain/access';
+import { isAppError } from '@/domain/shared/errors';
+import { round1 } from '@/domain/shared/math';
+import type { CounterRateTracker } from './counter-rate-tracker';
+import type { ManagementClient } from './management-client';
+import type { MgmtBinding, MgmtExchange, MgmtMessage, MgmtOverview, MgmtPolicy, MgmtQueue } from './management-types';
+
+const DLX_POLICY_PRIORITY = 10;
+
+const conditions = (flags: Record<string, boolean | undefined>) => {
+  const active = Object.entries(flags).filter(([, on]) => on).map(([key]) => `${key}=true`);
+  return active.length ? `?${active.join('&')}` : '';
+};
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const asNumber = (v: unknown): number | null => (typeof v === 'number' ? v : null);
+const asString = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+const stringify = (args: Record<string, unknown> | undefined) =>
+  Object.fromEntries(Object.entries(args ?? {}).map(([k, v]) => [k, String(v)]));
+
+export class ManagementBrokerAdmin implements BrokerAdmin {
+  constructor(
+    private readonly client: ManagementClient,
+    private readonly rates: CounterRateTracker,
+  ) {}
+
+  private get vhost() {
+    return this.client.vhost;
+  }
+
+  // ------------------------------------------------------------------ leitura
+
+  async listExchanges({ includeSystem = false } = {}): Promise<Exchange[]> {
+    const raw = await this.client.request<MgmtExchange[]>('GET', `/exchanges/${this.vhost}`);
+    return raw.filter((e) => e.name !== '' && (includeSystem || !isSystemExchange(e.name))).map((e) => this.toExchange(e));
+  }
+
+  async listQueues(): Promise<Queue[]> {
+    const raw = await this.client.request<MgmtQueue[]>('GET', `/queues/${this.vhost}`);
+    return raw.map((q) => this.toQueue(q));
+  }
+
+  async listBindings(): Promise<Binding[]> {
+    const raw = await this.client.request<MgmtBinding[]>('GET', `/bindings/${this.vhost}`);
+    return raw.map((b) => ({
+      source: b.source,
+      destination: b.destination,
+      destinationType: b.destination_type,
+      routingKey: b.routing_key,
+      arguments: stringify(b.arguments),
+      propertiesKey: b.properties_key,
+    }));
+  }
+
+  async listDeadLetterQueues(): Promise<string[]> {
+    const raw = await this.client.request<MgmtPolicy[]>('GET', `/policies/${this.vhost}`);
+    return raw.filter((p) => p.name.startsWith(DLX_POLICY_PREFIX)).map((p) => p.name.slice(DLX_POLICY_PREFIX.length));
+  }
+
+  async exists(kind: ResourceKind, name: string): Promise<boolean> {
+    return (await this.policyOf(kind, name)) !== undefined;
+  }
+
+  async queuePolicy(name: string): Promise<string | null> {
+    return (await this.policyOf('queue', name)) ?? null;
+  }
+
+  /** `undefined` = não existe; `null` = existe sem policy. */
+  private async policyOf(kind: ResourceKind, name: string): Promise<string | null | undefined> {
+    const collection = kind === 'queue' ? 'queues' : 'exchanges';
+    try {
+      const raw = await this.client.request<{ policy?: string | null }>('GET', `/${collection}/${this.vhost}/${enc(name)}`);
+      return raw?.policy || null;
+    } catch (error) {
+      if (isAppError(error) && error.code === 'NOT_FOUND') return undefined;
+      throw error;
+    }
+  }
+
+  async overview(): Promise<BrokerOverview> {
+    const o = await this.client.request<MgmtOverview>('GET', '/overview');
+    return {
+      version: o.rabbitmq_version,
+      node: o.node,
+      totals: {
+        messages: o.queue_totals?.messages ?? 0,
+        ready: o.queue_totals?.messages_ready ?? 0,
+        unacked: o.queue_totals?.messages_unacknowledged ?? 0,
+      },
+      publishRate: round1(o.message_stats?.publish_details?.rate ?? 0),
+      deliverRate: round1(o.message_stats?.deliver_get_details?.rate ?? 0),
+    };
+  }
+
+  async peekQueue(name: string, count: number): Promise<PeekedMessage[]> {
+    const raw = await this.client.request<MgmtMessage[]>('POST', `/queues/${this.vhost}/${enc(name)}/get`, {
+      count,
+      ackmode: 'ack_requeue_true',
+      encoding: 'auto',
+      truncate: 5000,
+    });
+    return raw.map((m) => ({
+      payload: m.payload,
+      routingKey: m.routing_key,
+      exchange: m.exchange,
+      redelivered: m.redelivered,
+      headers: m.properties?.headers ?? {},
+      deaths: readDeaths(m.properties?.headers),
+    }));
+  }
+
+  // ------------------------------------------------------------------ escrita
+
+  async declareExchange(spec: ExchangeSpec): Promise<void> {
+    const args = spec.alternateExchange ? { 'alternate-exchange': spec.alternateExchange } : {};
+    await this.client.request('PUT', `/exchanges/${this.vhost}/${enc(spec.name)}`, {
+      type: spec.type,
+      durable: spec.durable,
+      auto_delete: spec.autoDelete,
+      internal: spec.internal,
+      arguments: args,
+    });
+  }
+
+  async deleteExchange(name: string, options: { ifUnused?: boolean } = {}): Promise<void> {
+    await this.client.request('DELETE', `/exchanges/${this.vhost}/${enc(name)}${conditions({ 'if-unused': options.ifUnused })}`);
+  }
+
+  async declareQueue(spec: Omit<QueueSpec, 'deadLetter'>): Promise<void> {
+    await this.client.request('PUT', `/queues/${this.vhost}/${enc(spec.name)}`, {
+      durable: spec.durable,
+      auto_delete: spec.autoDelete,
+      arguments: queueArguments(spec),
+    });
+  }
+
+  async deleteQueue(name: string, options: { ifEmpty?: boolean; ifUnused?: boolean } = {}): Promise<void> {
+    const query = conditions({ 'if-empty': options.ifEmpty, 'if-unused': options.ifUnused });
+    await this.client.request('DELETE', `/queues/${this.vhost}/${enc(name)}${query}`);
+  }
+
+  async purgeQueue(name: string): Promise<void> {
+    await this.client.request('DELETE', `/queues/${this.vhost}/${enc(name)}/contents`);
+  }
+
+  async setDeadLetter(queue: string, spec: DeadLetterSpec): Promise<void> {
+    const definition: Record<string, string> = { 'dead-letter-exchange': spec.exchange };
+    if (spec.routingKey) definition['dead-letter-routing-key'] = spec.routingKey;
+    await this.client.request('PUT', `/policies/${this.vhost}/${enc(DLX_POLICY_PREFIX + queue)}`, {
+      pattern: `^${escapeRegex(queue)}$`,
+      definition,
+      priority: DLX_POLICY_PRIORITY,
+      'apply-to': 'queues',
+    });
+  }
+
+  async removeDeadLetter(queue: string): Promise<void> {
+    await this.client.request('DELETE', `/policies/${this.vhost}/${enc(DLX_POLICY_PREFIX + queue)}`);
+  }
+
+  async bind(spec: BindingSpec): Promise<void> {
+    await this.client.request('POST', `/bindings/${this.vhost}/e/${enc(spec.source)}/${destinationSegment(spec)}/${enc(spec.destination)}`, {
+      routing_key: spec.routingKey,
+      arguments: spec.arguments,
+    });
+  }
+
+  async unbind(ref: BindingRef): Promise<void> {
+    await this.client.request(
+      'DELETE',
+      `/bindings/${this.vhost}/e/${enc(ref.source)}/${destinationSegment(ref)}/${enc(ref.destination)}/${enc(ref.propertiesKey)}`,
+    );
+  }
+
+  // ------------------------------------------------------------------ mapeamento
+
+  private toExchange(e: MgmtExchange): Exchange {
+    return {
+      name: e.name,
+      type: oneOf(EXCHANGE_TYPES, e.type, 'direct') as ExchangeType,
+      durable: e.durable,
+      autoDelete: e.auto_delete,
+      internal: e.internal,
+      alternateExchange: asString(e.arguments?.['alternate-exchange']),
+      rateIn: this.rates.rate(`e:${e.name}:in`, e.message_stats?.publish_in),
+      rateOut: this.rates.rate(`e:${e.name}:out`, e.message_stats?.publish_out),
+    };
+  }
+
+  private toQueue(q: MgmtQueue): Queue {
+    const args = q.arguments ?? {};
+    const policy = q.effective_policy_definition ?? {};
+    const ready = q.messages_ready ?? 0;
+    const unacked = q.messages_unacknowledged ?? 0;
+    const stats = q.message_stats;
+    return {
+      name: q.name,
+      type: oneOf(QUEUE_TYPES, q.type ?? asString(args['x-queue-type']), 'classic') as QueueType,
+      state: q.state ?? 'unknown',
+      durable: q.durable,
+      autoDelete: q.auto_delete,
+      exclusive: q.exclusive,
+      arguments: args,
+      policy: q.policy ?? null,
+      deadLetterExchange: asString(args['x-dead-letter-exchange']) ?? asString(policy['dead-letter-exchange']),
+      deadLetterRoutingKey: asString(args['x-dead-letter-routing-key']) ?? asString(policy['dead-letter-routing-key']),
+      messageTtl: asNumber(args['x-message-ttl']) ?? asNumber(policy['message-ttl']),
+      maxLength: asNumber(args['x-max-length']) ?? asNumber(policy['max-length']),
+      ready,
+      unacked,
+      messages: ready + unacked,
+      consumers: q.consumers ?? 0,
+      ratePublish: this.rates.rate(`q:${q.name}:pub`, stats?.publish ?? 0),
+      rateDeliver: this.rates.rate(`q:${q.name}:del`, stats?.deliver_get ?? 0),
+      rateAck: this.rates.rate(`q:${q.name}:ack`, stats?.ack ?? 0),
+      rateRedeliver: this.rates.rate(`q:${q.name}:redel`, stats?.redeliver ?? 0),
+    };
+  }
+}
+
+const enc = encodeURIComponent;
+const destinationSegment = (b: Pick<BindingSpec, 'destinationType'>) => (b.destinationType === 'exchange' ? 'e' : 'q');
+
+function oneOf<T extends string>(allowed: readonly T[], value: string | null | undefined, fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
+}
+
+function queueArguments(spec: Omit<QueueSpec, 'deadLetter'>): Record<string, unknown> {
+  const args: Record<string, unknown> = { 'x-queue-type': spec.type };
+  if (spec.messageTtl !== null) args['x-message-ttl'] = spec.messageTtl;
+  if (spec.maxLength !== null) args['x-max-length'] = spec.maxLength;
+  if (spec.overflow) args['x-overflow'] = spec.overflow;
+  if (spec.maxPriority !== null) args['x-max-priority'] = spec.maxPriority;
+  if (spec.deliveryLimit !== null) args['x-delivery-limit'] = spec.deliveryLimit;
+  if (spec.singleActiveConsumer) args['x-single-active-consumer'] = true;
+  if (spec.expires !== null) args['x-expires'] = spec.expires;
+  return args;
+}

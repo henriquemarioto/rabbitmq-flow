@@ -1,0 +1,34 @@
+.viewport {
+  position: fixed;
+  top: calc(var(--topbar-h) + 14px);
+  right: calc(var(--inspector-w) + 18px);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 380px;
+  padding: 10px 14px;
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 13px;
+  pointer-events: auto;
+  animation: slide 160ms ease-out;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+
+.info { background: var(--surface); }
+.ok { background: var(--green); }
+.error { background: var(--red); }

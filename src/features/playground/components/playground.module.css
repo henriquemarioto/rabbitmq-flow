@@ -1,0 +1,38 @@
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  grid-template-rows: var(--topbar-h) 1fr auto;
+  grid-template-areas:
+    'top top'
+    'side canvas'
+    'log log';
+  height: 100vh;
+  overflow: hidden;
+}
+
+.withInspector {
+  grid-template-columns: var(--sidebar-w) 1fr var(--inspector-w);
+  grid-template-areas:
+    'top top top'
+    'side canvas inspector'
+    'log log log';
+}
+
+.top {
+  grid-area: top;
+}
+.side {
+  grid-area: side;
+  min-height: 0;
+}
+.canvas {
+  grid-area: canvas;
+  min-height: 0;
+}
+.inspector {
+  grid-area: inspector;
+  min-height: 0;
+}
+.log {
+  grid-area: log;
+}

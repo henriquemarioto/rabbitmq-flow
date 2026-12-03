@@ -1,0 +1,146 @@
+/** Schemas de entrada da API, compartilhados: o servidor valida com eles e o cliente usa seus tipos. */
+import { z } from 'zod';
+import { DESTINATION_TYPES, EXCHANGE_TYPES, QUEUE_OVERFLOW_POLICIES, QUEUE_TYPES, type QueueSpec } from '@/domain/broker';
+import { NODE_KINDS } from '@/domain/layout';
+import { FAIL_ACTIONS, PRODUCER_TARGET_TYPES } from '@/domain/simulation';
+
+
+const blankToNull = (v: unknown) => (v === '' || v === undefined || v === null ? null : v);
+/** Campo opcional: vazio/ausente vira `null`; o valor é convertido pelo schema dado (ex.: string → número). */
+const nullable = <T extends z.ZodType>(schema: T) => z.preprocess(blankToNull, schema.nullable()).default(null);
+/** Igual a `nullable`, mas ausente continua ausente (necessário em PATCH: não sobrescrever o que não veio). */
+const patchable = <T extends z.ZodType>(schema: T) => z.preprocess(blankToNull, schema.nullable()).optional();
+
+const resourceName = z.string().trim().min(1, 'Nome obrigatório').max(255);
+const optionalName = nullable(z.string().trim());
+const optionalCount = nullable(z.coerce.number().int().nonnegative());
+const priorityValue = z.coerce.number().int().min(0).max(255);
+const priority = nullable(priorityValue);
+const headers = z.record(z.string(), z.coerce.string());
+const publishCount = z.coerce.number().int().min(1).max(1000).default(1);
+
+// ------------------------------------------------------------------ broker
+
+export const exchangeSpecSchema = z.object({
+  name: resourceName,
+  type: z.enum(EXCHANGE_TYPES).default('direct'),
+  durable: z.boolean().default(true),
+  autoDelete: z.boolean().default(false),
+  internal: z.boolean().default(false),
+  alternateExchange: optionalName,
+});
+
+export const deadLetterSchema = z.object({
+  exchange: resourceName,
+  routingKey: optionalName,
+});
+
+export const createQueueSchema = z
+  .object({
+    name: resourceName,
+    type: z.enum(QUEUE_TYPES).default('classic'),
+    durable: z.boolean().default(true),
+    autoDelete: z.boolean().default(false),
+    messageTtl: optionalCount,
+    maxLength: optionalCount,
+    overflow: nullable(z.enum(QUEUE_OVERFLOW_POLICIES)),
+    maxPriority: priority,
+    deliveryLimit: optionalCount,
+    singleActiveConsumer: z.boolean().default(false),
+    expires: nullable(z.coerce.number().int().positive()),
+    deadLetterExchange: optionalName,
+    deadLetterRoutingKey: optionalName,
+    /** Cria <fila>.dlx + <fila>.dlq automaticamente. */
+    autoDlq: z.boolean().default(false),
+  })
+  .transform(({ deadLetterExchange, deadLetterRoutingKey, autoDlq, ...spec }) => ({
+    spec: {
+      ...spec,
+      deadLetter: deadLetterExchange ? { exchange: deadLetterExchange, routingKey: deadLetterRoutingKey } : null,
+    } satisfies QueueSpec,
+    withDeadLetterQueue: autoDlq && !deadLetterExchange,
+  }));
+
+export const bindingSpecSchema = z.object({
+  source: resourceName,
+  destination: resourceName,
+  destinationType: z.enum(DESTINATION_TYPES).default('queue'),
+  routingKey: z.string().default(''),
+  arguments: headers.default({}),
+});
+
+export const bindingRefSchema = z.object({
+  source: resourceName,
+  destination: resourceName,
+  destinationType: z.enum(DESTINATION_TYPES).default('queue'),
+  propertiesKey: z.string(),
+});
+
+const messageFields = {
+  payload: z.string().default(''),
+  headers: headers.default({}),
+  persistent: z.boolean().default(true),
+  priority,
+  expiration: optionalCount,
+  count: publishCount,
+};
+
+export const publishToExchangeSchema = z.object({ routingKey: z.string().default(''), ...messageFields });
+export const publishToQueueSchema = z.object(messageFields);
+
+// ------------------------------------------------------------------ simulação
+
+const producerTarget = z.object({ type: z.enum(PRODUCER_TARGET_TYPES), name: resourceName }).nullable();
+
+export const producerSettingsSchema = z.object({
+  name: z.string().trim().min(1, 'Nome obrigatório').max(100),
+  target: producerTarget,
+  routingKey: z.string(),
+  payload: z.string(),
+  headers,
+  persistent: z.boolean(),
+  priority: patchable(priorityValue),
+  expiration: patchable(z.coerce.number().int().nonnegative()),
+  rate: z.coerce.number().positive(),
+});
+export const producerCreateSchema = producerSettingsSchema.partial().extend({ name: producerSettingsSchema.shape.name });
+export const producerPatchSchema = producerSettingsSchema.partial();
+
+export const burstSchema = z.object({ count: publishCount });
+
+const consumerSettingsSchema = z.object({
+  name: z.string().trim().min(1, 'Nome obrigatório').max(100),
+  queue: patchable(z.string().trim()),
+  prefetch: z.coerce.number().int().min(0).max(1000),
+  processingMs: z.coerce.number().int().min(0).max(600_000),
+  autoAck: z.boolean(),
+  failRate: z.coerce.number().min(0).max(100),
+  failAction: z.enum(FAIL_ACTIONS),
+});
+export const consumerCreateSchema = consumerSettingsSchema.partial().extend({ name: consumerSettingsSchema.shape.name });
+export const consumerPatchSchema = consumerSettingsSchema.partial();
+
+// ------------------------------------------------------------------ layout / queries
+
+const nodeIdPattern = new RegExp(`^(${NODE_KINDS.join('|')}):.+$`);
+export const layoutSchema = z.record(z.string().regex(nodeIdPattern), z.object({ x: z.number(), y: z.number() }));
+
+export const eventsQuerySchema = z.object({ after: z.coerce.number().int().min(0).default(0) });
+export const peekQuerySchema = z.object({ count: z.coerce.number().int().default(10) });
+/** Operações destrutivas (apagar, purge) exigem repetir o nome do recurso. */
+export const confirmQuerySchema = z.object({ confirm: z.string().optional() });
+export const topologyQuerySchema = z.object({ system: z.enum(['0', '1']).default('0') });
+
+// ------------------------------------------------------------------ tipos de entrada (lado cliente)
+
+export type ExchangeInput = z.input<typeof exchangeSpecSchema>;
+export type CreateQueueInput = z.input<typeof createQueueSchema>;
+export type DeadLetterInput = z.input<typeof deadLetterSchema>;
+export type BindingInput = z.input<typeof bindingSpecSchema>;
+export type BindingRefInput = z.input<typeof bindingRefSchema>;
+export type PublishToExchangeInput = z.input<typeof publishToExchangeSchema>;
+export type PublishToQueueInput = z.input<typeof publishToQueueSchema>;
+export type ProducerCreateInput = z.input<typeof producerCreateSchema>;
+export type ProducerPatchInput = z.input<typeof producerPatchSchema>;
+export type ConsumerCreateInput = z.input<typeof consumerCreateSchema>;
+export type ConsumerPatchInput = z.input<typeof consumerPatchSchema>;

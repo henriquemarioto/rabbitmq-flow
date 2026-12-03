@@ -1,0 +1,56 @@
+/**
+ * Contratos (DTOs) trocados entre a API HTTP e o frontend.
+ * Apenas tipos: nenhum código de servidor vaza para o bundle do cliente.
+ */
+import type { AccessSettings } from '@/domain/access';
+import type { Binding, BrokerOverview, Exchange, PeekedMessage, Queue } from '@/domain/broker';
+import type { AppEvent } from '@/domain/events/app-event';
+import type { Layout } from '@/domain/layout';
+import type { Consumer, Producer } from '@/domain/simulation';
+
+export type ProducerView = Producer & { running: boolean };
+export type ConsumerView = Consumer & { active: boolean };
+
+export interface Topology {
+  exchanges: Exchange[];
+  queues: Queue[];
+  bindings: Binding[];
+  producers: ProducerView[];
+  consumers: ConsumerView[];
+  layout: Layout;
+  connected: boolean;
+  /** Recursos criados por este app (os demais são externos e protegidos por padrão). */
+  managed: { exchanges: string[]; queues: string[] };
+  settings: DashboardSettings;
+}
+
+/** Configuração do servidor relevante para a UI (sem segredos). */
+export interface DashboardSettings {
+  access: AccessSettings;
+  vhost: string;
+  /** Link para a Management UI do RabbitMQ; `null` esconde o botão. */
+  managementUiUrl: string | null;
+}
+
+export interface EventsPage {
+  events: AppEvent[];
+  last: number;
+}
+
+export interface ScenarioSummary {
+  key: string;
+  title: string;
+  description: string;
+}
+
+export interface Health {
+  ok: true;
+  amqp: boolean;
+}
+
+export interface ApiErrorBody {
+  error: string;
+  details?: unknown;
+}
+
+export type { AccessSettings, AppEvent, Binding, BrokerOverview, Exchange, PeekedMessage, Queue };

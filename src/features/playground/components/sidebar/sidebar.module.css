@@ -1,0 +1,152 @@
+.sidebar {
+  height: 100%;
+  overflow-y: auto;
+  padding: 14px 12px 20px;
+  border-right: var(--border);
+  background: var(--surface);
+}
+
+.title {
+  display: inline-block;
+  margin: 22px 0 10px;
+  padding: 2px 8px;
+  border: var(--border-thin);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transform: rotate(-1deg);
+}
+
+.title:first-child {
+  margin-top: 0;
+}
+
+.hint {
+  margin: -4px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.paletteItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  background: var(--surface);
+  text-align: left;
+  cursor: grab;
+  user-select: none;
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease;
+}
+
+.paletteItem:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.paletteItem:hover:not(:disabled) {
+  transform: var(--lift);
+  box-shadow: var(--shadow-lg);
+}
+
+.paletteItem:active:not(:disabled) {
+  cursor: grabbing;
+  transform: var(--press);
+  box-shadow: none;
+}
+
+.paletteIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: var(--border-thin);
+  border-radius: var(--radius-sm);
+}
+
+.paletteLabel {
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.paletteDesc {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.scenario {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border: var(--border-thin);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  background: var(--paper);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease,
+    background 80ms ease;
+}
+
+.scenario:hover:not(:disabled) {
+  transform: var(--lift);
+  box-shadow: var(--shadow);
+  background: var(--yellow);
+}
+
+.scenario:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.scenarioTitle {
+  display: block;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.scenarioDesc {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.legend {
+  display: grid;
+  gap: 7px;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.swatch {
+  width: 32px;
+  height: 9px;
+  border: 2px solid var(--ink);
+  background: var(--swatch);
+}
+
+.dashed {
+  background: repeating-linear-gradient(90deg, var(--swatch) 0 7px, var(--ink) 7px 11px);
+}

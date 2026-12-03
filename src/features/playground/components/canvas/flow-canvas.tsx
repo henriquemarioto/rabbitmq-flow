@@ -1,0 +1,112 @@
+'use client';
+
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MiniMap,
+  Panel,
+  ReactFlow,
+  useReactFlow,
+  type Connection,
+  type OnBeforeDelete,
+  type OnEdgesChange,
+  type OnNodesChange,
+} from '@xyflow/react';
+import type { DragEvent, ReactNode } from 'react';
+import type { NodeKind, Position } from '@/domain/layout';
+import { EmptyState } from '@/ui';
+import { playgroundApi } from '../../api/playground-api';
+import { isValidConnection } from '../../model/connection-rules';
+import type { FlowEdge, PlaygroundNode } from '../../model/graph-types';
+import { COLORS, NODE_COLORS } from '../../model/theme';
+import { PALETTE_DRAG_TYPE } from '../sidebar/palette';
+import styles from './canvas.module.css';
+import { ConnectionLine } from './edges/connection-line';
+import { edgeTypes } from './edges/flow-edge';
+import { nodeTypes } from './nodes';
+
+export interface FlowCanvasProps {
+  nodes: PlaygroundNode[];
+  edges: FlowEdge[];
+  onNodesChange: OnNodesChange<PlaygroundNode>;
+  onEdgesChange: OnEdgesChange<FlowEdge>;
+  onConnect(connection: Connection): void;
+  onBeforeDelete: OnBeforeDelete<PlaygroundNode, FlowEdge>;
+  onCreate(kind: NodeKind, position: Position): void;
+  status: 'loading' | 'busy' | 'empty' | 'ready';
+  /** Conteúdo fixo no canto superior esquerdo (ex.: resumo do broker). */
+  overlay?: ReactNode;
+}
+
+/** Superfície do React Flow: arrastar, conectar, soltar itens da paleta. */
+export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onBeforeDelete, onCreate, status, overlay }: FlowCanvasProps) {
+  const { screenToFlowPosition } = useReactFlow();
+
+  const onDragOver = (event: DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  };
+
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    const kind = event.dataTransfer.getData(PALETTE_DRAG_TYPE) as NodeKind;
+    if (!kind) return;
+    const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    onCreate(kind, { x: point.x - 110, y: point.y - 40 });
+  };
+
+  const saveLayout = (_: unknown, node: PlaygroundNode, dragged: PlaygroundNode[]) => {
+    const moved = dragged.length ? dragged : [node];
+    playgroundApi.saveLayout(Object.fromEntries(moved.map((n) => [n.id, n.position]))).catch(() => undefined);
+  };
+
+  return (
+    <div className={styles.canvas} onDragOver={onDragOver} onDrop={onDrop}>
+      <ReactFlow<PlaygroundNode, FlowEdge>
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        connectionLineComponent={ConnectionLine}
+        isValidConnection={(c) => isValidConnection(c)}
+        onBeforeDelete={onBeforeDelete}
+        onNodeDragStop={saveLayout}
+        deleteKeyCode={['Delete', 'Backspace']}
+        defaultViewport={{ x: 40, y: 40, zoom: 0.85 }}
+        minZoom={0.2}
+        maxZoom={1.75}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={24} size={2} color="#d9ccb4" />
+        {overlay && <Panel position="top-left">{overlay}</Panel>}
+        <Controls showInteractive={false} />
+        <MiniMap<PlaygroundNode>
+          pannable
+          zoomable
+          nodeColor={(n) => NODE_COLORS[n.type]}
+          nodeStrokeColor={COLORS.ink}
+          nodeStrokeWidth={6}
+          maskColor="rgba(255, 246, 229, 0.7)"
+        />
+      </ReactFlow>
+      {status === 'empty' && (
+        <div className={styles.overlay}>
+          <div className={styles.overlayCard}>
+            <EmptyState title="Canvas vazio">Arraste componentes da barra lateral ou carregue um cenário pronto.</EmptyState>
+          </div>
+        </div>
+      )}
+      {status === 'busy' && (
+        <div className={styles.overlay}>
+          <div className={styles.overlayCard}>
+            <EmptyState title="Montando…" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

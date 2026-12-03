@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Design tokens — Neobrutalism
+   Bordas grossas, sombras sólidas sem blur, cores chapadas e tipografia forte.
+   ========================================================================== */
+:root {
+  /* cores base */
+  --ink: #0f0f0f;
+  --paper: #fff6e5;
+  --surface: #ffffff;
+  --muted: #5b5b5b;
+  --subtle: #efe6d4;
+
+  /* cores de destaque */
+  --orange: #ff7a1a;
+  --yellow: #ffd23f;
+  --green: #3ddc84;
+  --red: #ff5a5f;
+  --blue: #5b8cff;
+  --violet: #b69cff;
+  --pink: #ff9ecf;
+  --cyan: #67e8f9;
+  --gray: #b8b2a7;
+
+  /* papéis semânticos */
+  --color-producer: var(--orange);
+  --color-exchange: var(--yellow);
+  --color-queue: var(--cyan);
+  --color-consumer: var(--green);
+  --color-dlq: var(--red);
+
+  /* estrutura */
+  --border-w: 3px;
+  --border: var(--border-w) solid var(--ink);
+  --border-thin: 2px solid var(--ink);
+  --radius: 6px;
+  --radius-sm: 4px;
+  --shadow-sm: 2px 2px 0 0 var(--ink);
+  --shadow: 4px 4px 0 0 var(--ink);
+  --shadow-lg: 7px 7px 0 0 var(--ink);
+  --press: translate(2px, 2px);
+  --lift: translate(-2px, -2px);
+
+  /* tipografia */
+  --font-sans: var(--font-grotesk), 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), 'Space Mono', ui-monospace, monospace;
+
+  /* layout */
+  --topbar-h: 64px;
+  --sidebar-w: 230px;
+  --inspector-w: 300px;
+
+  /* O tema é claro por design: impede que o modo escuro automático do navegador inverta as cores. */
+  color-scheme: only light;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--paper);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--yellow);
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* barras de rolagem no estilo */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink) transparent;
+}

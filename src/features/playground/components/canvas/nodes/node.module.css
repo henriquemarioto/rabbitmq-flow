@@ -1,0 +1,186 @@
+.card {
+  width: 236px;
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  transition:
+    box-shadow 90ms ease,
+    transform 90ms ease;
+}
+
+.wide {
+  width: 268px;
+}
+
+.selected {
+  transform: var(--lift);
+  box-shadow: 8px 8px 0 0 var(--ink);
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-bottom: var(--border);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+/* faixas diagonais animadas quando o nó está ativo */
+.active .head {
+  background-image: repeating-linear-gradient(-45deg, transparent 0 8px, rgba(255, 255, 255, 0.35) 8px 16px);
+  background-size: 23px 23px;
+  animation: stripes 0.7s linear infinite;
+}
+
+@keyframes stripes {
+  to {
+    background-position: 23px 0;
+  }
+}
+
+.kind {
+  flex: 1;
+}
+
+.title {
+  padding: 8px 10px 2px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  padding: 2px 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta b {
+  color: var(--ink);
+}
+
+.stats {
+  display: flex;
+  gap: 10px;
+  padding: 4px 10px;
+  font-weight: 600;
+}
+
+.small {
+  padding-top: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.ok {
+  color: #0d8a4a;
+}
+.bad {
+  color: #d12d33;
+}
+.warn {
+  color: #b07a00;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 10px 6px;
+}
+
+.tags:empty {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+.hint {
+  font-style: italic;
+}
+
+/* ---------- fila: "tubo" de mensagens */
+.tube {
+  position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  margin: 6px 10px 4px;
+  padding: 0 6px;
+  border: var(--border-thin);
+  border-radius: var(--radius-sm);
+  background: var(--subtle);
+  overflow: hidden;
+}
+
+.pill {
+  flex: none;
+  width: 6px;
+  height: 14px;
+  border: 1.5px solid var(--ink);
+  background: var(--orange);
+  animation: pill-in 0.25s ease-out;
+}
+
+.unacked {
+  background: var(--yellow);
+}
+
+@keyframes pill-in {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+}
+
+.tubeMore {
+  margin-right: auto;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tubeEmpty {
+  margin: 0 auto;
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* ---------- handles */
+.handle:global(.react-flow__handle) {
+  width: 15px;
+  height: 15px;
+  border: 3px solid var(--ink);
+  border-radius: 3px;
+}
+
+.handle:global(.react-flow__handle):hover {
+  background: var(--surface) !important;
+}
+
+.handleSmall:global(.react-flow__handle) {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+}

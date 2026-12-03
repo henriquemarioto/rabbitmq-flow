@@ -1,0 +1,142 @@
+'use client';
+
+import { ReactFlowProvider, useReactFlow, type OnBeforeDelete } from '@xyflow/react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import type { AppEvent } from '@/shared/contracts';
+import { cn, ToastProvider, useToast } from '@/ui';
+import { AccessContext } from '../commands/access-context';
+import { CommandsContext } from '../commands/commands-context';
+import type { CommandDeps, PlaygroundCommands } from '../commands/types';
+import { useConnectionCommand } from '../commands/use-connection-command';
+import { useCreationCommand } from '../commands/use-creation-commands';
+import { useEntityCommands } from '../commands/use-entity-commands';
+import { useRemovalCommands } from '../commands/use-removal-commands';
+import { useScenarioCommands } from '../commands/use-scenario-commands';
+import { useCommandRunner } from '../hooks/use-command-runner';
+import { useEventFeed } from '../hooks/use-event-feed';
+import { usePlaygroundGraph } from '../hooks/use-playground-graph';
+import { useScenarios } from '../hooks/use-scenarios';
+import { buildAccess } from '../model/access';
+import type { FlowEdge, PlaygroundNode } from '../model/graph-types';
+import { getSelection } from '../model/selection';
+import { BrokerStats } from './canvas/broker-stats';
+import { FlowCanvas } from './canvas/flow-canvas';
+import { DialogProvider } from './dialogs/dialog-provider';
+import { EventLog } from './event-log/event-log';
+import { Inspector } from './inspector/inspector';
+import styles from './playground.module.css';
+import { Sidebar } from './sidebar/sidebar';
+import { TopBar } from './top-bar/top-bar';
+
+const FIT_VIEW = { padding: 0.15, duration: 400, maxZoom: 1 } as const;
+
+/** Ponto de entrada da feature: provê toasts, diálogos e o contexto do React Flow. */
+export function Playground() {
+  return (
+    <ToastProvider>
+      <DialogProvider>
+        <ReactFlowProvider>
+          <Workspace />
+        </ReactFlowProvider>
+      </DialogProvider>
+    </ToastProvider>
+  );
+}
+
+function Workspace() {
+  const graph = usePlaygroundGraph();
+  const { topology } = graph;
+  const notify = useToast();
+  const access = useMemo(() => buildAccess(topology), [topology]);
+  const { fitView, getNode } = useReactFlow<PlaygroundNode, FlowEdge>();
+
+  // ------------------------------------------------------------------ comandos
+  const run = useCommandRunner(graph.refresh);
+  const getPosition = useCallback((id: string) => getNode(id)?.position, [getNode]);
+  const deps = useMemo<CommandDeps>(() => ({ topology, run, getPosition }), [topology, run, getPosition]);
+  const fit = useCallback(() => void fitView(FIT_VIEW), [fitView]);
+
+  const entityCommands = useEntityCommands(deps);
+  const removalCommands = useRemovalCommands(deps);
+  const commands = useMemo<PlaygroundCommands>(() => ({ ...entityCommands, ...removalCommands }), [entityCommands, removalCommands]);
+  const createNode = useCreationCommand(deps);
+  const connect = useConnectionCommand(deps);
+  const { busy, loadScenario, resetAll } = useScenarioCommands({ ...deps, clearGraph: graph.clear, fitView: fit });
+
+  // ------------------------------------------------------------------ dados auxiliares
+  const scenarios = useScenarios();
+  const notifyError = useCallback((event: AppEvent) => notify(`${event.source}: ${event.text}`, 'error'), [notify]);
+  const feed = useEventFeed(notifyError);
+
+  // Enquadra o canvas na primeira vez que houver nós.
+  const didInitialFit = useRef(false);
+  useEffect(() => {
+    if (didInitialFit.current || graph.nodes.length === 0) return;
+    didInitialFit.current = true;
+    setTimeout(fit, 150);
+  }, [graph.nodes.length, fit]);
+
+  // O estado vem do servidor: a remoção local é cancelada e o próximo refresh reflete o resultado.
+  // As confirmações (inclusive digitar o nome de filas/exchanges) ficam nos comandos de remoção.
+  const onBeforeDelete = useCallback<OnBeforeDelete<PlaygroundNode, FlowEdge>>(
+    async ({ nodes, edges }) => {
+      if (nodes.length) await commands.removeNodes(nodes);
+      const removed = new Set(nodes.map((n) => n.id));
+      await commands.removeEdges(edges.filter((e) => !removed.has(e.source) && !removed.has(e.target)));
+      return false;
+    },
+    [commands],
+  );
+
+  const selection = getSelection(graph.nodes, graph.edges);
+  const status = busy ? 'busy' : !topology ? 'loading' : graph.nodes.length === 0 ? 'empty' : 'ready';
+
+  return (
+    <AccessContext.Provider value={access}>
+    <CommandsContext.Provider value={commands}>
+      <div className={cn(styles.app, selection && styles.withInspector)}>
+        <div className={styles.top}>
+          <TopBar
+            topology={topology}
+            online={graph.online}
+            busy={busy}
+            readOnly={access.readOnly}
+            onFitView={fit}
+            onReset={() => void resetAll()}
+          />
+        </div>
+        <div className={styles.side}>
+          <Sidebar
+            scenarios={scenarios}
+            busy={busy}
+            readOnly={access.readOnly}
+            onCreate={(kind) => void createNode(kind)}
+            onLoadScenario={(s) => void loadScenario(s.key, s.title)}
+          />
+        </div>
+        <main className={styles.canvas}>
+          <FlowCanvas
+            nodes={graph.nodes}
+            edges={graph.edges}
+            onNodesChange={graph.onNodesChange}
+            onEdgesChange={graph.onEdgesChange}
+            onConnect={(c) => void connect(c)}
+            onBeforeDelete={onBeforeDelete}
+            onCreate={(kind, position) => void createNode(kind, position)}
+            status={status}
+            overlay={topology && <BrokerStats topology={topology} />}
+          />
+        </main>
+        {selection && (
+          <div className={styles.inspector}>
+            <Inspector selection={selection} topology={topology} />
+          </div>
+        )}
+        <div className={styles.log}>
+          <EventLog events={feed.events} onClear={feed.clear} />
+        </div>
+      </div>
+    </CommandsContext.Provider>
+    </AccessContext.Provider>
+  );
+}
