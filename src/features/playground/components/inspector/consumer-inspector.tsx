@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/i18n/react';
 import { Button, KeyValue, Section } from '@/ui';
 import { useCommands } from '../../commands/commands-context';
 import type { ConsumerNode } from '../../model/graph-types';
@@ -10,34 +11,35 @@ import styles from './inspector.module.css';
 export function ConsumerInspector({ node }: { node: ConsumerNode }) {
   const commands = useCommands();
   const { consumer } = node.data;
+  const { t } = useI18n();
 
   return (
     <>
       <InspectorHeader kind="Consumer" name={consumer.name} color={NODE_COLORS.consumer} />
       <Section>
-        <KeyValue label="Fila" value={consumer.queue ?? '—'} />
-        <KeyValue label="Ativo" value={consumer.active} />
+        <KeyValue label={t('inspector.queue')} value={consumer.queue ?? '—'} />
+        <KeyValue label={t('inspector.active')} value={consumer.active} />
         <KeyValue label="Prefetch" value={consumer.prefetch} />
-        <KeyValue label="Ack" value={consumer.autoAck ? 'automático' : 'manual'} />
-        <KeyValue label="Processamento" value={`${consumer.processingMs}ms`} />
-        <KeyValue label="Taxa de falha" value={`${consumer.failRate}%`} />
-        <KeyValue label="Ao falhar" value={consumer.failAction === 'requeue' ? 'nack + requeue' : 'nack → dead-letter'} />
+        <KeyValue label="Ack" value={t(consumer.autoAck ? 'inspector.ackAuto' : 'inspector.ackManual')} />
+        <KeyValue label={t('inspector.processing')} value={`${consumer.processingMs}ms`} />
+        <KeyValue label={t('inspector.failRate')} value={`${consumer.failRate}%`} />
+        <KeyValue label={t('inspector.onFailure')} value={consumer.failAction === 'requeue' ? 'nack + requeue' : 'nack → dead-letter'} />
       </Section>
-      <Section title="Estatísticas">
-        <KeyValue label="Recebidas" value={consumer.stats.received} />
+      <Section title={t('inspector.statistics')}>
+        <KeyValue label={t('inspector.received')} value={consumer.stats.received} />
         <KeyValue label="Ack" value={consumer.stats.acked} />
-        <KeyValue label="Rejeitadas" value={consumer.stats.rejected} />
+        <KeyValue label={t('inspector.rejected')} value={consumer.stats.rejected} />
         <KeyValue label="Requeue" value={consumer.stats.requeued} />
       </Section>
       <div className={styles.actions}>
         <Button variant={consumer.active ? 'dark' : 'success'} block onClick={() => commands.consumer.toggle(consumer.id, !consumer.active)}>
-          {consumer.active ? '■ Parar' : '▶ Consumir'}
+          {consumer.active ? `■ ${t('common.stop')}` : `▶ ${t('node.consumer.consume')}`}
         </Button>
         <Button variant="accent" block onClick={() => void commands.consumer.edit(consumer)}>
-          Editar…
+          {t('common.edit')}
         </Button>
         <Button variant="danger" block onClick={() => void commands.removeNodes([node])}>
-          Remover consumer
+          {t('inspector.removeConsumer')}
         </Button>
       </div>
     </>

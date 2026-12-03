@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { useI18n } from '@/i18n/react';
 import { playgroundApi as api } from '../api/playground-api';
 import { useDialogs } from '../components/dialogs/dialog-provider';
 import type { CommandDeps } from './types';
@@ -13,6 +14,7 @@ interface ScenarioCommandDeps extends CommandDeps {
 /** Carregar cenários prontos e limpar o ambiente (operações destrutivas, com confirmação). */
 export function useScenarioCommands({ run, clearGraph, fitView }: ScenarioCommandDeps) {
   const { confirm } = useDialogs();
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
 
   const rebuild = useCallback(
@@ -29,30 +31,26 @@ export function useScenarioCommands({ run, clearGraph, fitView }: ScenarioComman
   const loadScenario = useCallback(
     async (key: string, title: string) => {
       const ok = await confirm({
-        title: `Carregar "${title}"?`,
-        message:
-          'Isso apaga as filas e exchanges criadas por este dashboard e todos os producers/consumers simulados. ' +
-          'Recursos que não foram criados aqui não são tocados.',
-        confirmLabel: 'Carregar cenário',
+        title: t('scenario.loadTitle', { title }),
+        message: t('scenario.loadMessage'),
+        confirmLabel: t('scenario.loadConfirm'),
         danger: true,
       });
-      if (ok) await rebuild(() => api.scenarios.load(key), 'Cenário carregado');
+      if (ok) await rebuild(() => api.scenarios.load(key), t('toast.scenarioLoaded'));
     },
-    [confirm, rebuild],
+    [confirm, rebuild, t],
   );
 
   const resetAll = useCallback(async () => {
     const ok = await confirm({
-      title: 'Limpar o que foi criado aqui?',
-      message:
-        'Apaga as filas e exchanges criadas por este dashboard (com as mensagens delas) e todos os producers/consumers simulados. ' +
-        'Recursos que não foram criados aqui não são tocados.',
-      confirmLabel: 'Limpar',
-      requireText: 'limpar',
+      title: t('reset.title'),
+      message: t('reset.message'),
+      confirmLabel: t('reset.confirm'),
+      requireText: t('reset.word'),
       danger: true,
     });
-    if (ok) await rebuild(() => api.scenarios.reset(), 'Recursos do dashboard removidos');
-  }, [confirm, rebuild]);
+    if (ok) await rebuild(() => api.scenarios.reset(), t('toast.resetDone'));
+  }, [confirm, rebuild, t]);
 
   return { busy, loadScenario, resetAll };
 }

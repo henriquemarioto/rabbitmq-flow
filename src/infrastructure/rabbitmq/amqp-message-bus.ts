@@ -121,10 +121,10 @@ export class AmqpMessageBus implements MessageBus {
         connection.on('error', (error: Error) => console.error('AMQP connection error', error.message));
         connection.on('close', () => this.handleConnectionClosed());
         this.connection = connection;
-        console.info(`AMQP conectado em ${this.options.redactedUrl}`);
+        console.info(`AMQP connected to ${this.options.redactedUrl}`);
         return connection;
       } catch (error) {
-        if (attempt % 5 === 0) console.info(`Aguardando RabbitMQ em ${this.options.redactedUrl} (${(error as Error).message})...`);
+        if (attempt % 5 === 0) console.info(`Waiting for RabbitMQ at ${this.options.redactedUrl} (${(error as Error).message})...`);
         await sleep(RETRY_DELAY_MS);
       }
     }

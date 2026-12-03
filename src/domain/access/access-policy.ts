@@ -1,3 +1,4 @@
+import { msg, type Message } from '@/i18n';
 import { DEFAULT_EXCHANGE_NAME, isSystemExchange } from '../broker/exchange';
 
 /**
@@ -28,8 +29,6 @@ export interface ResourceRef {
 
 export const DEFAULT_ACCESS: AccessSettings = { readOnly: false, allowUnmanagedWrites: false, protectedPatterns: [] };
 
-const LABEL: Record<ResourceKind, string> = { exchange: 'A exchange', queue: 'A fila' };
-
 /** Converte um glob (`*` e `?`) em RegExp ancorada. */
 function globToRegExp(pattern: string): RegExp {
   const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
@@ -49,30 +48,30 @@ export function parsePatternList(raw: string | undefined): string[] {
 }
 
 /** Motivo pelo qual o app está todo em modo leitura, ou `null`. */
-export function readOnlyDenial(settings: AccessSettings): string | null {
-  return settings.readOnly ? 'O dashboard está em modo somente leitura (READ_ONLY=true).' : null;
+export function readOnlyDenial(settings: AccessSettings): Message | null {
+  return settings.readOnly ? msg('access.readOnly') : null;
 }
 
 /** Motivo pelo qual o recurso não pode ser alterado, ou `null` se pode. */
-export function modifyDenial(settings: AccessSettings, ref: ResourceRef): string | null {
+export function modifyDenial(settings: AccessSettings, ref: ResourceRef): Message | null {
   const readOnly = readOnlyDenial(settings);
   if (readOnly) return readOnly;
-  const display = ref.name || '(default)';
+  const name = ref.name || '(default)';
   if (ref.kind === 'exchange' && (ref.name === DEFAULT_EXCHANGE_NAME || isSystemExchange(ref.name)) && !settings.allowUnmanagedWrites) {
-    return `A exchange "${display}" é do sistema e não pode ser alterada por este app (ALLOW_UNMANAGED_WRITES=false).`;
+    return msg('access.systemExchangeModify', { name });
   }
   if (isProtectedName(settings, ref.name)) {
-    return `${LABEL[ref.kind]} "${display}" está protegida por PROTECTED_RESOURCES.`;
+    return msg(ref.kind === 'queue' ? 'access.protectedQueue' : 'access.protectedExchange', { name });
   }
   if (!ref.managed && !settings.allowUnmanagedWrites) {
-    return `${LABEL[ref.kind]} "${display}" não foi criada por este app. Para alterá-la, habilite ALLOW_UNMANAGED_WRITES.`;
+    return msg(ref.kind === 'queue' ? 'access.unmanagedQueue' : 'access.unmanagedExchange', { name });
   }
   return null;
 }
 
 /** Exchanges do sistema (default e amq.*) nunca podem ser apagadas. */
-export function deleteDenial(settings: AccessSettings, ref: ResourceRef): string | null {
-  if (ref.kind === 'exchange' && isSystemExchange(ref.name)) return `A exchange "${ref.name || '(default)'}" é do sistema e não pode ser apagada.`;
+export function deleteDenial(settings: AccessSettings, ref: ResourceRef): Message | null {
+  if (ref.kind === 'exchange' && isSystemExchange(ref.name)) return msg('access.systemExchangeDelete', { name: ref.name || '(default)' });
   return modifyDenial(settings, ref);
 }
 

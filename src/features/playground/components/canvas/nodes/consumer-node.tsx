@@ -2,6 +2,7 @@
 
 import type { NodeProps } from '@xyflow/react';
 import { memo } from 'react';
+import { useI18n } from '@/i18n/react';
 import { ConsumerIcon, StatusDot } from '@/ui';
 import { useCommands } from '../../../commands/commands-context';
 import { HANDLES } from '../../../model/connection-rules';
@@ -14,6 +15,7 @@ import { NodeCard, Port, nodeStyles as s } from './node-card';
 export const ConsumerNode = memo(function ConsumerNode({ data: { consumer }, selected }: NodeProps<ConsumerNodeType>) {
   const { consumer: commands } = useCommands();
   const { stats } = consumer;
+  const { t } = useI18n();
   return (
     <NodeCard
       kind="Consumer"
@@ -22,16 +24,16 @@ export const ConsumerNode = memo(function ConsumerNode({ data: { consumer }, sel
       title={consumer.name}
       selected={selected}
       active={consumer.active}
-      badge={<StatusDot state={consumer.active ? 'on' : 'idle'} title={consumer.active ? 'consumindo' : 'parado'} />}
+      badge={<StatusDot state={consumer.active ? 'on' : 'idle'} title={t(consumer.active ? 'node.consumer.consuming' : 'node.consumer.stopped')} />}
     >
       <Port type="target" side="left" id={HANDLES.in} color={COLORS.green} />
       <div className={s.meta}>
         {consumer.queue ? (
           <span>
-            ← fila <b>{consumer.queue}</b>
+            ← {t('node.queue')} <b>{consumer.queue}</b>
           </span>
         ) : (
-          <span className={s.hint}>conecte uma fila na entrada</span>
+          <span className={s.hint}>{t('node.consumer.connectHint')}</span>
         )}
       </div>
       <div className={s.stats}>
@@ -48,16 +50,16 @@ export const ConsumerNode = memo(function ConsumerNode({ data: { consumer }, sel
       <div className={`${s.stats} ${s.small}`}>
         <span>prefetch {consumer.prefetch}</span>
         <span>{consumer.processingMs}ms</span>
-        <span>falha {consumer.failRate}%</span>
+        <span>{t('node.consumer.failure', { rate: consumer.failRate })}</span>
       </div>
       <div className={s.actions}>
         {consumer.active ? (
-          <NodeButton variant="dark" title="Parar consumo" onClick={() => commands.toggle(consumer.id, false)}>
-            ■ Parar
+          <NodeButton variant="dark" title={t('node.consumer.stop')} onClick={() => commands.toggle(consumer.id, false)}>
+            ■ {t('common.stop')}
           </NodeButton>
         ) : (
-          <NodeButton variant="success" title="Iniciar consumo" onClick={() => commands.toggle(consumer.id, true)}>
-            ▶ Consumir
+          <NodeButton variant="success" title={t('node.consumer.start')} onClick={() => commands.toggle(consumer.id, true)}>
+            ▶ {t('node.consumer.consume')}
           </NodeButton>
         )}
       </div>

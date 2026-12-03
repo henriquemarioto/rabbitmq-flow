@@ -1,5 +1,6 @@
 import { DLX_POLICY_PREFIX, deadLetterNamesFor, type DeadLetterSpec, type PeekedMessage, type QueueSpec, normalizeQueueSpec } from '@/domain/broker';
 import { AppError } from '@/domain/shared/errors';
+import { msg, type Message } from '@/i18n';
 import { clamp } from '@/domain/shared/math';
 import type { AccessGuard } from '../access/access-guard';
 import type { BrokerAdmin, EventLog } from '../ports';
@@ -29,7 +30,7 @@ export class QueueService {
     if (deadLetter) await this.guard.assertCanTarget('exchange', deadLetter.exchange);
     await this.admin.declareQueue(spec);
     reservation.commit();
-    this.log(`Fila "${spec.name}" (${spec.type}) criada`);
+    this.log(msg('event.queueCreated', { name: spec.name, type: spec.type }));
     if (deadLetter) await this.setDeadLetter(spec.name, deadLetter);
     else if (withDeadLetterQueue) await this.createDeadLetterQueue(spec.name);
   }
@@ -41,14 +42,14 @@ export class QueueService {
     await this.admin.removeDeadLetter(name).catch(() => undefined); // a fila pode não ter DLX
     this.guard.forget('queue', name);
     this.deletionListeners.forEach((listener) => listener.onQueueDeleted(name));
-    this.log(`Fila "${name}" removida`);
+    this.log(msg('event.queueDeleted', { name }));
   }
 
   /** `confirm` precisa repetir o nome da fila. */
   async purge(name: string, confirm: string | null): Promise<void> {
     this.guard.assertCanDestroy('queue', name, confirm);
     await this.admin.purgeQueue(name);
-    this.log(`Fila "${name}" esvaziada (purge)`);
+    this.log(msg('event.queuePurged', { name }));
   }
 
   /**
@@ -66,17 +67,20 @@ export class QueueService {
     // O RabbitMQ aplica uma única policy por fila: a de DLX substituiria uma policy existente (TTL, limites, HA...).
     const policy = await this.admin.queuePolicy(queue).catch(() => null);
     if (policy && !policy.startsWith(DLX_POLICY_PREFIX)) {
-      throw AppError.precondition(`A fila "${queue}" já usa a policy "${policy}"; configurar a DLX por aqui a substituiria.`);
+      throw AppError.precondition(msg('queue.policyConflict', { queue, policy }));
     }
     await this.admin.setDeadLetter(queue, spec);
-    const rk = spec.routingKey ? ` (rk="${spec.routingKey}")` : '';
-    this.log(`DLX da fila "${queue}" → exchange "${spec.exchange}"${rk}`);
+    this.log(
+      spec.routingKey
+        ? msg('event.deadLetterSetWithKey', { queue, exchange: spec.exchange, routingKey: spec.routingKey })
+        : msg('event.deadLetterSet', { queue, exchange: spec.exchange }),
+    );
   }
 
   async removeDeadLetter(queue: string): Promise<void> {
     this.guard.assertCanModify('queue', queue);
     await this.admin.removeDeadLetter(queue);
-    this.log(`DLX da fila "${queue}" removido`);
+    this.log(msg('event.deadLetterRemoved', { queue }));
   }
 
   /** Atalho didático: cria <fila>.dlx (fanout) + <fila>.dlq e liga a fila original a ela. */
@@ -97,8 +101,8 @@ export class QueueService {
     return names;
   }
 
-  private log(text: string): void {
-    this.events.record({ type: 'info', source: 'admin', text });
+  private log(message: Message): void {
+    this.events.record({ type: 'info', source: 'admin', message });
   }
 }
 

@@ -51,7 +51,7 @@ describe('ProducerService', () => {
 
   it('não inicia sem destino', () => {
     const p = service.create({ name: 'p' });
-    expect(() => service.start(p.id)).toThrow(/Conecte/);
+    expect(() => service.start(p.id)).toThrow(/Connect/);
   });
 
   it('desconecta producers quando a fila de destino é removida', () => {

@@ -17,19 +17,19 @@ describe('API schemas', () => {
 
   it('criação de fila monta o QueueSpec com DLX', () => {
     const { spec, withDeadLetterQueue } = createQueueSchema.parse({
-      name: 'pedidos',
+      name: 'orders',
       messageTtl: '5000',
       maxLength: '',
-      deadLetterExchange: 'pedidos.dlx',
+      deadLetterExchange: 'orders.dlx',
       autoDlq: true,
     });
-    expect(spec).toMatchObject({ name: 'pedidos', type: 'classic', messageTtl: 5000, maxLength: null });
-    expect(spec.deadLetter).toEqual({ exchange: 'pedidos.dlx', routingKey: null });
+    expect(spec).toMatchObject({ name: 'orders', type: 'classic', messageTtl: 5000, maxLength: null });
+    expect(spec.deadLetter).toEqual({ exchange: 'orders.dlx', routingKey: null });
     expect(withDeadLetterQueue).toBe(false);
   });
 
   it('rejeita fila sem nome', () => {
-    expect(() => createQueueSchema.parse({ name: '  ' })).toThrow(/Nome obrigatório/);
+    expect(() => createQueueSchema.parse({ name: '  ' })).toThrow(/validation.nameRequired/);
   });
 
   it('publicação limita a quantidade', () => {

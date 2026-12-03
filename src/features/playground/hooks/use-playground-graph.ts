@@ -3,6 +3,7 @@
 import { useEdgesState, useNodesState } from '@xyflow/react';
 import { useCallback, useState } from 'react';
 import type { Topology } from '@/shared/contracts';
+import { useI18n } from '@/i18n/react';
 import { playgroundApi } from '../api/playground-api';
 import { buildEdges, buildNodes } from '../model/graph';
 import type { FlowEdge, PlaygroundNode } from '../model/graph-types';
@@ -16,6 +17,7 @@ export function usePlaygroundGraph() {
   const [online, setOnline] = useState(true);
   const [nodes, setNodes, onNodesChange] = useNodesState<PlaygroundNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>([]);
+  const { t } = useI18n();
 
   const refresh = useCallback(async () => {
     try {
@@ -23,11 +25,11 @@ export function usePlaygroundGraph() {
       setOnline(true);
       setTopology(next);
       setNodes((previous) => buildNodes(next, previous));
-      setEdges((previous) => buildEdges(next, previous));
+      setEdges((previous) => buildEdges(next, previous, t));
     } catch {
       setOnline(false);
     }
-  }, [setNodes, setEdges]);
+  }, [setNodes, setEdges, t]);
 
   /** Esvazia o canvas (antes de recriar tudo, ex.: ao carregar um cenário). */
   const clear = useCallback(() => {

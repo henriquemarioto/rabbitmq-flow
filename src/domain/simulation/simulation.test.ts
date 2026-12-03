@@ -31,13 +31,13 @@ describe('producer', () => {
   });
 
   it('publica numa fila pela default exchange', () => {
-    const producer = createProducer('p', { target: { type: 'queue', name: 'tarefas' }, routingKey: 'ignorada', payload: '{{n}}' });
+    const producer = createProducer('p', { target: { type: 'queue', name: 'tasks' }, routingKey: 'ignored', payload: '{{n}}' });
     const message = nextMessage(producer, { now: new Date(), random: fixedRandom(0) });
-    expect(message).toMatchObject({ exchange: '', routingKey: 'tarefas', payload: '1' });
+    expect(message).toMatchObject({ exchange: '', routingKey: 'tasks', payload: '1' });
   });
 
   it('exige destino para publicar', () => {
-    expect(() => nextMessage(createProducer('p', {}), { now: new Date(), random: fixedRandom(0) })).toThrow(/Conecte/);
+    expect(() => nextMessage(createProducer('p', {}), { now: new Date(), random: fixedRandom(0) })).toThrow(/Connect/);
   });
 });
 

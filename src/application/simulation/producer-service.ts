@@ -1,4 +1,5 @@
-import { AppError } from '@/domain/shared/errors';
+import { AppError, errorMessage } from '@/domain/shared/errors';
+import { msg, type Message } from '@/i18n';
 import {
   applyProducerPatch,
   createProducer,
@@ -67,11 +68,11 @@ export class ProducerService implements QueueDeletionListener {
   start(id: string): void {
     const producer = this.get(id);
     if (this.isRunning(id)) return;
-    if (!producer.target) throw AppError.precondition('Conecte o producer a uma exchange ou fila primeiro');
+    if (!producer.target) throw AppError.precondition(msg('producer.notConnected'));
     this.assertTarget(producer.target);
     this.startTicker(producer);
     this.deps.repository.save({ ...producer, autoStart: true });
-    this.log(producer.name, `Producer iniciado (${producer.rate} msg/s)`);
+    this.log(producer.name, msg('event.producerStarted', { rate: producer.rate }));
   }
 
   stop(id: string): void {
@@ -82,7 +83,7 @@ export class ProducerService implements QueueDeletionListener {
     const producer = this.deps.repository.find(id);
     if (!producer) return;
     this.deps.repository.save({ ...producer, autoStart: false });
-    this.log(producer.name, 'Producer parado');
+    this.log(producer.name, msg('event.producerStopped'));
   }
 
   stopAll(): void {
@@ -97,7 +98,7 @@ export class ProducerService implements QueueDeletionListener {
         this.assertTarget(producer.target);
         this.startTicker(producer);
       } catch (error) {
-        this.deps.events.record({ type: 'error', source: producer.name, text: `Não retomado: ${(error as Error).message}` });
+        this.deps.events.record({ type: 'error', source: producer.name, message: msg('event.producerNotResumed', { reason: errorMessage(error) }) });
       }
     }
   }
@@ -121,8 +122,8 @@ export class ProducerService implements QueueDeletionListener {
 
   private startTicker(producer: Producer): void {
     const cancel = this.deps.scheduler.every(1000 / producer.rate, () => {
-      this.publishNext(producer.id).catch((error: Error) => {
-        this.deps.events.record({ type: 'error', source: producer.name, text: `Falha ao publicar: ${error.message}` });
+      this.publishNext(producer.id).catch((error: unknown) => {
+        this.deps.events.record({ type: 'error', source: producer.name, message: msg('event.publishFailed', { reason: errorMessage(error) }) });
         this.stop(producer.id);
       });
     });
@@ -146,11 +147,11 @@ export class ProducerService implements QueueDeletionListener {
 
   private get(id: string): Producer {
     const producer = this.deps.repository.find(id);
-    if (!producer) throw AppError.notFound('Producer não encontrado');
+    if (!producer) throw AppError.notFound(msg('producer.notFound'));
     return producer;
   }
 
-  private log(source: string, text: string): void {
-    this.deps.events.record({ type: 'info', source, text });
+  private log(source: string, message: Message): void {
+    this.deps.events.record({ type: 'info', source, message });
   }
 }

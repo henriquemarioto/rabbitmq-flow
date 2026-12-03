@@ -20,14 +20,14 @@ describe('classifyQueues', () => {
   it('retry com TTL + DLX: a fila principal continua principal mesmo com a exchange de entrada sendo DLX', () => {
     const roles = classifyQueues(
       topo({
-        exchanges: [exchange('pedidos'), exchange('pedidos.retry')],
-        queues: [queue('pedidos', { deadLetterExchange: 'pedidos.retry' }), queue('pedidos.espera', { messageTtl: 5000, deadLetterExchange: 'pedidos' })],
-        bindings: [bind('pedidos', 'pedidos'), bind('pedidos.retry', 'pedidos.espera')],
-        producers: [producer('exchange', 'pedidos')],
+        exchanges: [exchange('orders'), exchange('orders.retry')],
+        queues: [queue('orders', { deadLetterExchange: 'orders.retry' }), queue('orders.wait', { messageTtl: 5000, deadLetterExchange: 'orders' })],
+        bindings: [bind('orders', 'orders'), bind('orders.retry', 'orders.wait')],
+        producers: [producer('exchange', 'orders')],
       }),
     );
-    expect(roles.get('pedidos')).toBe('main');
-    expect(roles.get('pedidos.espera')).toBe('retry');
+    expect(roles.get('orders')).toBe('main');
+    expect(roles.get('orders.wait')).toBe('retry');
   });
 
   it('DLQ clássica: só recebe via DLX', () => {

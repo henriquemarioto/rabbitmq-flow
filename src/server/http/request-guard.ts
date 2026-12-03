@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { msg, type Message } from '@/i18n';
 
 /** Header exigido em requisições que alteram estado: navegadores não o enviam em requisições cross-site sem CORS (proteção CSRF). */
 export const CSRF_HEADER = 'x-requested-with';
@@ -13,7 +14,7 @@ export interface Credentials {
   password: string;
 }
 
-export type GuardResult = { ok: true } | { ok: false; status: 401 | 403; error: string };
+export type GuardResult = { ok: true } | { ok: false; status: 401 | 403; error: Message };
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 /** Comparação em tempo constante (o hash iguala os tamanhos). */
@@ -39,11 +40,11 @@ export function checkRequest(
     // Avalia os dois campos sempre, para não revelar qual deles está errado pelo tempo de resposta.
     const userOk = safeEqual(given?.username ?? '', expected.username);
     const passOk = safeEqual(given?.password ?? '', expected.password);
-    if (!given || !userOk || !passOk) return { ok: false, status: 401, error: 'Autenticação necessária' };
+    if (!given || !userOk || !passOk) return { ok: false, status: 401, error: msg('auth.required') };
   }
 
   if (request.pathname.startsWith('/api/') && !SAFE_METHODS.has(request.method) && request.headers.get(CSRF_HEADER) !== CSRF_VALUE) {
-    return { ok: false, status: 403, error: `Requisição recusada: envie o header "${CSRF_HEADER}: ${CSRF_VALUE}"` };
+    return { ok: false, status: 403, error: msg('auth.csrf', { header: CSRF_HEADER, value: CSRF_VALUE }) };
   }
   return { ok: true };
 }

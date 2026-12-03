@@ -1,4 +1,5 @@
 import { AppError } from '@/domain/shared/errors';
+import { msg } from '@/i18n';
 import type { ScenarioSummary } from '@/shared/contracts';
 import type { BrokerReset } from '../broker/broker-reset';
 import type { Scenario } from './catalog';
@@ -22,7 +23,7 @@ export class ScenarioService {
   /** Limpa o que o app criou e monta o cenário; por padrão já inicia consumers e producers. */
   async load(key: string, { start = true } = {}): Promise<void> {
     const scenario = this.scenarios.find((s) => s.key === key);
-    if (!scenario) throw AppError.notFound('Cenário desconhecido');
+    if (!scenario) throw AppError.notFound(msg('scenario.notFound'));
     await this.reset();
     await scenario.build(this.builder);
     if (start) await this.startAll();

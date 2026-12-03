@@ -8,6 +8,7 @@ import {
 } from '@/domain/access';
 import { DEFAULT_EXCHANGE_NAME } from '@/domain/broker';
 import { AppError } from '@/domain/shared/errors';
+import { msg } from '@/i18n';
 import type { BrokerAdmin, Clock, ManagedResourceRegistry } from '../ports';
 
 /**
@@ -45,7 +46,7 @@ export class AccessGuard {
     const denial = deleteDenial(this.settings, { kind, name, managed: this.isManaged(kind, name) });
     if (denial) throw AppError.forbidden(denial);
     if (!isConfirmed(name, confirm)) {
-      throw AppError.precondition(`Confirmação necessária: informe o nome "${name}" para continuar.`);
+      throw AppError.precondition(msg('access.confirmRequired', { name }));
     }
   }
 
@@ -77,9 +78,8 @@ export class AccessGuard {
     const denial = modifyDenial(this.settings, { kind, name, managed: true });
     if (denial) throw AppError.forbidden(denial);
     if (await this.admin.exists(kind, name)) {
-      const label = kind === 'queue' ? 'Fila' : 'Exchange';
       if (!this.settings.allowUnmanagedWrites) {
-        throw AppError.forbidden(`${label} "${name}" já existe no broker e não foi criada por este app. Escolha outro nome.`);
+        throw AppError.forbidden(msg(kind === 'queue' ? 'access.queueExists' : 'access.exchangeExists', { name }));
       }
       return { commit: () => undefined };
     }

@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { nodeId } from '@/domain/layout';
+import { useI18n } from '@/i18n/react';
 import { useDialogs } from '../components/dialogs/dialog-provider';
 import { playgroundApi as api } from '../api/playground-api';
 import { flag, text } from '../model/form-spec';
@@ -14,6 +15,7 @@ import type { CommandDeps, EntityCommands } from './types';
 /** Ações disparadas a partir dos nós e do inspector. */
 export function useEntityCommands({ run, getPosition }: CommandDeps): EntityCommands {
   const { ask, confirm } = useDialogs();
+  const { t } = useI18n();
 
   return useMemo<EntityCommands>(
     () => ({
@@ -22,7 +24,7 @@ export function useEntityCommands({ run, getPosition }: CommandDeps): EntityComm
         toggle: (id, on) => void run(() => (on ? api.producers.start(id) : api.producers.stop(id))),
         async edit(producer) {
           const values = await ask({
-            title: `Editar producer "${producer.name}"`,
+            title: t('edit.producer', { name: producer.name }),
             fields: producerEditForm,
             initial: { ...producer, headers: headersToText(producer.headers) },
           });
@@ -39,7 +41,7 @@ export function useEntityCommands({ run, getPosition }: CommandDeps): EntityComm
                 expiration: text(values, 'expiration'),
                 persistent: flag(values, 'persistent'),
               }),
-            'Producer atualizado',
+            t('toast.producerUpdated'),
           );
         },
       },
@@ -47,12 +49,12 @@ export function useEntityCommands({ run, getPosition }: CommandDeps): EntityComm
       consumer: {
         toggle: (id, on) => void run(() => (on ? api.consumers.start(id) : api.consumers.stop(id))),
         async edit(consumer) {
-          const values = await ask({ title: `Editar consumer "${consumer.name}"`, fields: consumerForm, initial: { ...consumer } });
+          const values = await ask({ title: t('edit.consumer', { name: consumer.name }), fields: consumerForm, initial: { ...consumer } });
           if (!values) return;
           await run(
             () =>
               api.consumers.update(consumer.id, consumerInput(values)),
-            'Consumer atualizado',
+            t('toast.consumerUpdated'),
           );
         },
       },
@@ -60,22 +62,22 @@ export function useEntityCommands({ run, getPosition }: CommandDeps): EntityComm
       queue: {
         async purge(name) {
           const ok = await confirm({
-            title: `Esvaziar a fila "${name}"?`,
-            message: 'Todas as mensagens prontas (ready) serão apagadas permanentemente.',
-            confirmLabel: 'Esvaziar fila',
+            title: t('purge.title', { name }),
+            message: t('purge.message'),
+            confirmLabel: t('purge.confirm'),
             danger: true,
             requireText: name,
           });
-          if (ok) await run(() => api.queues.purge(name, name), `Fila "${name}" esvaziada`);
+          if (ok) await run(() => api.queues.purge(name, name), t('toast.queuePurged', { name }));
         },
         quickPublish: (name) =>
-          void run(() => api.queues.publish(name, { payload: JSON.stringify({ teste: true, ts: new Date().toISOString() }) })),
+          void run(() => api.queues.publish(name, { payload: JSON.stringify({ test: true, ts: new Date().toISOString() }) })),
         async publish(queue) {
           const values = await ask({
-            title: `Publicar em "${queue.name}"`,
-            subtitle: 'Publica via default exchange (routing key = nome da fila).',
+            title: t('publish.toQueue', { name: queue.name }),
+            subtitle: t('publish.toQueueHint'),
             fields: publishToQueueForm,
-            submitLabel: 'Publicar',
+            submitLabel: t('publish.submit'),
           });
           if (!values) return;
           await run(
@@ -86,31 +88,31 @@ export function useEntityCommands({ run, getPosition }: CommandDeps): EntityComm
                 expiration: text(values, 'expiration'),
                 count: text(values, 'count'),
               }),
-            'Publicado',
+            t('toast.published'),
           );
         },
         async createDeadLetterQueue(name) {
           const origin = getPosition(nodeId('queue', name));
           if (origin) await api.saveLayout(deadLetterLayout(name, origin)).catch(() => undefined);
-          await run(() => api.queues.createDeadLetterQueue(name), `DLX "${name}.dlx" e DLQ "${name}.dlq" criadas`);
+          await run(() => api.queues.createDeadLetterQueue(name), t('toast.deadLetterQueueCreated', { name }));
         },
         async removeDeadLetter(name) {
           const ok = await confirm({
-            title: 'Remover DLX?',
-            message: `Mensagens rejeitadas/expiradas de "${name}" passarão a ser descartadas.`,
-            confirmLabel: 'Remover DLX',
+            title: t('removeDeadLetter.title'),
+            message: t('removeDeadLetter.message', { queue: name }),
+            confirmLabel: t('removeDeadLetter.confirm'),
             danger: true,
           });
-          if (ok) await run(() => api.queues.removeDeadLetter(name), 'DLX removida');
+          if (ok) await run(() => api.queues.removeDeadLetter(name), t('toast.deadLetterRemoved'));
         },
       },
 
       exchange: {
         async publish(exchange) {
           const values = await ask({
-            title: `Publicar em "${exchange.name}" (${exchange.type})`,
+            title: t('publish.toExchange', { name: exchange.name, type: exchange.type }),
             fields: publishToExchangeForm(exchange.type),
-            submitLabel: 'Publicar',
+            submitLabel: t('publish.submit'),
           });
           if (!values) return;
           await run(
@@ -121,11 +123,11 @@ export function useEntityCommands({ run, getPosition }: CommandDeps): EntityComm
                 payload: text(values, 'payload'),
                 count: text(values, 'count'),
               }),
-            'Publicado',
+            t('toast.published'),
           );
         },
       },
     }),
-    [ask, confirm, run, getPosition],
+    [ask, confirm, run, getPosition, t],
   );
 }

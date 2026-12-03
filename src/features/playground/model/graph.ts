@@ -1,5 +1,6 @@
 import type { Exchange, Queue } from '@/domain/broker';
 import { gridPosition, nodeId, type NodeKind } from '@/domain/layout';
+import type { MessageKey } from '@/i18n';
 import type { Topology } from '@/shared/contracts';
 import { HANDLES } from './connection-rules';
 import type { EdgeLink, FlowEdge, PlaygroundNode } from './graph-types';
@@ -42,7 +43,10 @@ export function buildNodes(topology: Topology, previous: readonly PlaygroundNode
  * Converte publicações, bindings, consumo, DLX e alternate exchanges em arestas.
  * Regra de cor: a aresta herda a cor do nó de origem (exceto DLX em vermelho e consumer parado em cinza).
  */
-export function buildEdges(topology: Topology, previous: readonly FlowEdge[]): FlowEdge[] {
+/** Tradutor dos rótulos das arestas (o padrão devolve a chave, útil em testes). */
+export type LabelTranslator = (key: MessageKey) => string;
+
+export function buildEdges(topology: Topology, previous: readonly FlowEdge[], t: LabelTranslator = (key) => key): FlowEdge[] {
   const exchanges = new Map(topology.exchanges.map((e) => [e.name, e]));
   const queues = new Map(topology.queues.map((q) => [q.name, q]));
   const nodeIds = new Set([
@@ -86,7 +90,7 @@ export function buildEdges(topology: Topology, previous: readonly FlowEdge[]): F
         sourceHandle: HANDLES.out,
         targetHandle: HANDLES.in,
       },
-      { link: { kind: 'binding', binding: b }, color: NODE_COLORS.exchange, active: flowing, label: bindingLabel(source, b.routingKey, b.arguments) },
+      { link: { kind: 'binding', binding: b }, color: NODE_COLORS.exchange, active: flowing, label: bindingLabel(source, b.routingKey, b.arguments, t) },
     );
   }
 
@@ -100,7 +104,7 @@ export function buildEdges(topology: Topology, previous: readonly FlowEdge[]): F
         link: { kind: 'consume', consumerId: c.id },
         color: c.active ? COLORS.green : COLORS.gray,
         active: c.active && busy,
-        label: c.active ? `prefetch ${c.prefetch}` : 'parado',
+        label: c.active ? `prefetch ${c.prefetch}` : t('edge.stopped'),
       },
     );
   }
@@ -137,10 +141,10 @@ function publishLabel(p: Topology['producers'][number], exchange: Exchange | und
   return p.routingKey ? `rk: ${p.routingKey}` : '';
 }
 
-function bindingLabel(source: Exchange | undefined, routingKey: string, args: Record<string, string>): string {
+function bindingLabel(source: Exchange | undefined, routingKey: string, args: Record<string, string>, t: LabelTranslator): string {
   if (source?.type === 'headers') return summarizeHeaders(args);
   if (source?.type === 'fanout') return '';
-  return routingKey === '' ? '(vazia)' : routingKey;
+  return routingKey === '' ? t('common.emptyValue') : routingKey;
 }
 
 function deadLetterLabel(q: Queue): string {

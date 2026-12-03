@@ -1,4 +1,5 @@
 import { DEFAULT_ACCESS, deleteDenial, modifyDenial, readOnlyDenial, type AccessSettings, type ResourceKind } from '@/domain/access';
+import type { Message } from '@/i18n';
 import type { Topology } from '@/shared/contracts';
 
 /**
@@ -15,18 +16,20 @@ export interface AccessView {
   destroy(kind: ResourceKind, name: string): string | null;
 }
 
-export function buildAccess(topology: Topology | null): AccessView {
+/** `format` traduz as negativas no idioma atual (a visão já entrega texto pronto para tooltips e toasts). */
+export function buildAccess(topology: Topology | null, format: (message: Message) => string = (m) => m.key): AccessView {
   const settings = topology?.settings.access ?? DEFAULT_ACCESS;
   const managed = {
     exchange: new Set(topology?.managed.exchanges ?? []),
     queue: new Set(topology?.managed.queues ?? []),
   };
   const isManaged = (kind: ResourceKind, name: string) => managed[kind].has(name);
+  const text = (message: Message | null) => (message ? format(message) : null);
   return {
     settings,
-    readOnly: readOnlyDenial(settings),
+    readOnly: text(readOnlyDenial(settings)),
     isManaged,
-    modify: (kind, name) => modifyDenial(settings, { kind, name, managed: isManaged(kind, name) }),
-    destroy: (kind, name) => deleteDenial(settings, { kind, name, managed: isManaged(kind, name) }),
+    modify: (kind, name) => text(modifyDenial(settings, { kind, name, managed: isManaged(kind, name) })),
+    destroy: (kind, name) => text(deleteDenial(settings, { kind, name, managed: isManaged(kind, name) })),
   };
 }

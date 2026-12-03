@@ -11,7 +11,7 @@ const boolean = (fallback: boolean) =>
       const normalized = v.trim().toLowerCase();
       if (['1', 'true', 'yes', 'on'].includes(normalized)) return true;
       if (['0', 'false', 'no', 'off'].includes(normalized)) return false;
-      ctx.addIssue({ code: 'custom', message: `valor booleano inválido: "${v}"` });
+      ctx.addIssue({ code: 'custom', message: `invalid boolean value: "${v}"` });
       return z.NEVER;
     });
 
@@ -58,7 +58,7 @@ export interface AppConfig {
 
 export class ConfigError extends Error {
   constructor(message: string) {
-    super(`Configuração inválida: ${message}`);
+    super(`Invalid configuration: ${message}`);
     this.name = 'ConfigError';
   }
 }
@@ -78,11 +78,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   try {
     amqpUrl = new URL(parsed.RABBITMQ_URL);
   } catch {
-    throw new ConfigError('RABBITMQ_URL não é uma URL válida');
+    throw new ConfigError('RABBITMQ_URL is not a valid URL');
   }
   const scheme = amqpUrl.protocol.replace(/:$/, '');
-  if (scheme !== 'amqp' && scheme !== 'amqps') throw new ConfigError('RABBITMQ_URL deve começar com amqp:// ou amqps://');
-  if (!amqpUrl.hostname) throw new ConfigError('RABBITMQ_URL sem host');
+  if (scheme !== 'amqp' && scheme !== 'amqps') throw new ConfigError('RABBITMQ_URL must start with amqp:// or amqps://');
+  if (!amqpUrl.hostname) throw new ConfigError('RABBITMQ_URL has no host');
 
   const vhost = resolveVhost(amqpUrl, parsed.RABBITMQ_VHOST);
   const urlUser = decodeURIComponent(amqpUrl.username) || 'guest';
@@ -120,14 +120,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
 function resolveVhost(url: URL, explicit: string | undefined): string {
   const fromPath = url.pathname && url.pathname !== '/' ? decodeURIComponent(url.pathname.slice(1)) : undefined;
   if (fromPath !== undefined && explicit !== undefined && fromPath !== explicit) {
-    throw new ConfigError(`o vhost da RABBITMQ_URL ("${fromPath}") difere de RABBITMQ_VHOST ("${explicit}"). Use apenas um dos dois.`);
+    throw new ConfigError(`the RABBITMQ_URL vhost ("${fromPath}") differs from RABBITMQ_VHOST ("${explicit}"). Use only one of them.`);
   }
   return explicit ?? fromPath ?? '/';
 }
 
 function resolveAuth(username: string | undefined, password: string | undefined): AppConfig['auth'] {
   if (!username && !password) return null;
-  if (!username || !password) throw new ConfigError('defina AUTH_USERNAME e AUTH_PASSWORD juntos');
+  if (!username || !password) throw new ConfigError('set AUTH_USERNAME and AUTH_PASSWORD together');
   return { username, password };
 }
 

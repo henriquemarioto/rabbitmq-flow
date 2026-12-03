@@ -1,29 +1,31 @@
+'use client';
+
+import { useI18n } from '@/i18n/react';
 import { Kbd } from '@/ui';
 import styles from './help-content.module.css';
 
 /** Instruções de uso do playground. */
 export function HelpContent() {
+  const { t } = useI18n();
   return (
     <ol className={styles.help}>
       <li>
-        <b>Arraste</b> um item da paleta para o canvas para criar Producers, Exchanges, Filas e Consumers.
+        <b>{t('help.dragLabel')}</b> {t('help.drag')}
       </li>
       <li>
-        <b>Conecte</b> arrastando da saída (direita) até a entrada (esquerda) de outro nó:
+        <b>{t('help.connectLabel')}</b> {t('help.connect')}
         <ul>
-          <li>Producer → Exchange/Fila: destino do publish</li>
-          <li>Exchange → Fila/Exchange: cria um <i>binding</i></li>
-          <li>Fila → Consumer: inicia o consumo</li>
-          <li>Fila (saída vermelha, embaixo) → Exchange: define a <i>dead letter exchange</i></li>
+          <li>{t('help.connectProducer')}</li>
+          <li>{t('help.connectExchange')}</li>
+          <li>{t('help.connectQueue')}</li>
+          <li>{t('help.connectDeadLetter')}</li>
         </ul>
       </li>
       <li>
-        <b>Clique</b> em um nó ou conexão para abrir o painel de detalhes. <Kbd>Delete</Kbd> / <Kbd>Backspace</Kbd> remove;
-        clique no fundo do canvas para fechar o painel.
+        <b>{t('help.clickLabel')}</b> {t('help.click')} <Kbd>Delete</Kbd> / <Kbd>Backspace</Kbd> {t('help.delete')}
       </li>
-      <li>
-        Ou carregue um <b>cenário pronto</b> na barra lateral.
-      </li>
+      <li>{t('help.scenarios')}</li>
+      <li>{t('help.external')}</li>
     </ol>
   );
 }

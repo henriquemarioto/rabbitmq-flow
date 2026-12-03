@@ -3,6 +3,7 @@
 import { ReactFlowProvider, useReactFlow, type OnBeforeDelete } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { AppEvent } from '@/shared/contracts';
+import { useI18n } from '@/i18n/react';
 import { cn, ToastProvider, useToast } from '@/ui';
 import { AccessContext } from '../commands/access-context';
 import { CommandsContext } from '../commands/commands-context';
@@ -47,7 +48,8 @@ function Workspace() {
   const graph = usePlaygroundGraph();
   const { topology } = graph;
   const notify = useToast();
-  const access = useMemo(() => buildAccess(topology), [topology]);
+  const { f } = useI18n();
+  const access = useMemo(() => buildAccess(topology, f), [topology, f]);
   const { fitView, getNode } = useReactFlow<PlaygroundNode, FlowEdge>();
 
   // ------------------------------------------------------------------ comandos
@@ -65,7 +67,7 @@ function Workspace() {
 
   // ------------------------------------------------------------------ dados auxiliares
   const scenarios = useScenarios();
-  const notifyError = useCallback((event: AppEvent) => notify(`${event.source}: ${event.text}`, 'error'), [notify]);
+  const notifyError = useCallback((event: AppEvent) => notify(`${event.source}: ${f(event.message)}`, 'error'), [notify, f]);
   const feed = useEventFeed(notifyError);
 
   // Enquadra o canvas na primeira vez que houver nós.
@@ -111,7 +113,7 @@ function Workspace() {
             busy={busy}
             readOnly={access.readOnly}
             onCreate={(kind) => void createNode(kind)}
-            onLoadScenario={(s) => void loadScenario(s.key, s.title)}
+            onLoadScenario={(s) => void loadScenario(s.key, f(s.title))}
           />
         </div>
         <main className={styles.canvas}>

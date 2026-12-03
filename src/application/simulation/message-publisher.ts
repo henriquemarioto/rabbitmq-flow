@@ -1,5 +1,6 @@
 import { previewPayload } from '@/domain/events/app-event';
 import type { OutgoingMessage } from '@/domain/broker';
+import { msg } from '@/i18n';
 import type { AccessGuard } from '../access/access-guard';
 import type { EventLog, MessageBus } from '../ports';
 
@@ -18,7 +19,7 @@ export class MessagePublisher {
     this.events.record({
       type: 'published',
       source,
-      text: `→ ${message.exchange || '(default)'} rk="${message.routingKey}"`,
+      message: msg('event.published', { exchange: message.exchange || '(default)', routingKey: message.routingKey }),
       payload: previewPayload(message.payload),
     });
   }

@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { LOCALES } from '@/i18n';
+import { useI18n } from '@/i18n/react';
 import type { Topology } from '@/shared/contracts';
 import { Badge, Button, ButtonLink, LogoIcon, StatusDot } from '@/ui';
 import { HelpDialog } from '../help/help-dialog';
@@ -19,8 +21,9 @@ interface TopBarProps {
 export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }: TopBarProps) {
   const managementUrl = topology?.settings.managementUiUrl ?? null;
   const [helpOpen, setHelpOpen] = useState(false);
+  const { t, locale, setLocale } = useI18n();
   const connected = online && !!topology?.connected;
-  const status = !online ? 'Servidor offline' : connected ? 'Conectado ao broker' : 'Aguardando broker…';
+  const status = t(!online ? 'topbar.offline' : connected ? 'topbar.connected' : 'topbar.waiting');
   const totals = topology?.queues.reduce((acc, q) => ({ ready: acc.ready + q.ready, unacked: acc.unacked + q.unacked }), { ready: 0, unacked: 0 });
 
   return (
@@ -35,7 +38,7 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }:
       {topology && totals && (
         <div className={styles.stats}>
           <Stat value={topology.exchanges.length} label="exchanges" />
-          <Stat value={topology.queues.length} label="filas" />
+          <Stat value={topology.queues.length} label={t('topbar.queues')} />
           <Stat value={totals.ready} label="ready" />
           <Stat value={totals.unacked} label="unacked" />
         </div>
@@ -44,7 +47,7 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }:
       <div className={styles.right}>
         {readOnly && (
           <Badge color="yellow" title={readOnly}>
-            Somente leitura
+            {t('topbar.readOnly')}
           </Badge>
         )}
         {topology && (
@@ -56,8 +59,21 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }:
           <StatusDot state={connected ? 'on' : 'off'} />
           {status}
         </span>
+        <div className={styles.locales} role="group" aria-label={t('topbar.language')}>
+          {LOCALES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={option === locale ? styles.localeActive : styles.locale}
+              aria-pressed={option === locale}
+              onClick={() => setLocale(option)}
+            >
+              {option.toUpperCase()}
+            </button>
+          ))}
+        </div>
         <Button size="sm" onClick={() => setHelpOpen(true)}>
-          Ajuda
+          {t('topbar.help')}
         </Button>
         {managementUrl && (
           <ButtonLink size="sm" href={managementUrl} target="_blank" rel="noreferrer">
@@ -65,16 +81,16 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }:
           </ButtonLink>
         )}
         <Button size="sm" variant="accent" onClick={onFitView}>
-          Centralizar
+          {t('topbar.fit')}
         </Button>
         <Button
           size="sm"
           variant="dark"
           onClick={onReset}
           disabled={busy || !!readOnly}
-          title={readOnly ?? 'Apaga só o que foi criado por este dashboard'}
+          title={readOnly ?? t('topbar.resetTitle')}
         >
-          Limpar o que criei
+          {t('topbar.reset')}
         </Button>
       </div>
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}

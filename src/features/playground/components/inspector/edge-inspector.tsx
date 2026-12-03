@@ -1,47 +1,50 @@
 'use client';
 
 import { parseNodeId } from '@/domain/layout';
+import type { MessageKey } from '@/i18n';
+import { useI18n } from '@/i18n/react';
 import { Button, KeyValue, Section } from '@/ui';
 import { useCommands } from '../../commands/commands-context';
 import type { EdgeKind, FlowEdge } from '../../model/graph-types';
 import { InspectorHeader } from './inspector-header';
 import styles from './inspector.module.css';
 
-const TITLES: Record<EdgeKind, string> = {
-  publish: 'Publicação',
-  binding: 'Binding',
-  consume: 'Consumo',
-  deadLetter: 'Dead Letter',
-  alternate: 'Alternate Exchange',
+const TITLES: Record<EdgeKind, MessageKey> = {
+  publish: 'edge.publish',
+  binding: 'edge.binding',
+  consume: 'edge.consume',
+  deadLetter: 'edge.deadLetter',
+  alternate: 'edge.alternate',
 };
 
 export function EdgeInspector({ edge }: { edge: FlowEdge }) {
   const { removeEdges } = useCommands();
+  const { t } = useI18n();
   const data = edge.data;
   if (!data) return null;
   const { link } = data;
 
   return (
     <>
-      <InspectorHeader kind="Conexão" name={TITLES[link.kind]} color={data.color} />
+      <InspectorHeader kind={t('edge.connection')} name={t(TITLES[link.kind])} color={data.color} />
       <Section>
-        <KeyValue label="De" value={parseNodeId(edge.source).key} />
-        <KeyValue label="Para" value={parseNodeId(edge.target).key} />
+        <KeyValue label={t('edge.from')} value={parseNodeId(edge.source).key} />
+        <KeyValue label={t('edge.to')} value={parseNodeId(edge.target).key} />
         {link.kind === 'binding' ? (
           <>
-            <KeyValue label="Routing key" value={link.binding.routingKey === '' ? '(vazia)' : link.binding.routingKey} />
-            <KeyValue label="Destino" value={link.binding.destinationType} />
-            {Object.keys(link.binding.arguments).length > 0 && <KeyValue label="Argumentos" value={JSON.stringify(link.binding.arguments)} />}
+            <KeyValue label="Routing key" value={link.binding.routingKey === '' ? t('common.emptyValue') : link.binding.routingKey} />
+            <KeyValue label={t('inspector.target')} value={link.binding.destinationType} />
+            {Object.keys(link.binding.arguments).length > 0 && <KeyValue label={t('inspector.arguments')} value={JSON.stringify(link.binding.arguments)} />}
           </>
         ) : (
           <KeyValue label="Info" value={data.label} />
         )}
       </Section>
       {link.kind === 'alternate' ? (
-        <p className={styles.muted}>A alternate exchange é um argumento fixo da exchange; para mudar, recrie a exchange.</p>
+        <p className={styles.muted}>{t('edge.alternateHint')}</p>
       ) : (
         <Button variant="danger" block onClick={() => void removeEdges([edge])}>
-          Remover conexão
+          {t('edge.remove')}
         </Button>
       )}
     </>

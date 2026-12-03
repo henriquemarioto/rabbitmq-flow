@@ -11,7 +11,8 @@ const nullable = <T extends z.ZodType>(schema: T) => z.preprocess(blankToNull, s
 /** Igual a `nullable`, mas ausente continua ausente (necessário em PATCH: não sobrescrever o que não veio). */
 const patchable = <T extends z.ZodType>(schema: T) => z.preprocess(blankToNull, schema.nullable()).optional();
 
-const resourceName = z.string().trim().min(1, 'Nome obrigatório').max(255);
+/** Mensagens de validação próprias são chaves de tradução (traduzidas em `route-handler`). */
+const resourceName = z.string().trim().min(1, 'validation.nameRequired').max(255);
 const optionalName = nullable(z.string().trim());
 const optionalCount = nullable(z.coerce.number().int().nonnegative());
 const priorityValue = z.coerce.number().int().min(0).max(255);
@@ -93,7 +94,7 @@ export const publishToQueueSchema = z.object(messageFields);
 const producerTarget = z.object({ type: z.enum(PRODUCER_TARGET_TYPES), name: resourceName }).nullable();
 
 export const producerSettingsSchema = z.object({
-  name: z.string().trim().min(1, 'Nome obrigatório').max(100),
+  name: z.string().trim().min(1, 'validation.nameRequired').max(100),
   target: producerTarget,
   routingKey: z.string(),
   payload: z.string(),
@@ -109,7 +110,7 @@ export const producerPatchSchema = producerSettingsSchema.partial();
 export const burstSchema = z.object({ count: publishCount });
 
 const consumerSettingsSchema = z.object({
-  name: z.string().trim().min(1, 'Nome obrigatório').max(100),
+  name: z.string().trim().min(1, 'validation.nameRequired').max(100),
   queue: patchable(z.string().trim()),
   prefetch: z.coerce.number().int().min(0).max(1000),
   processingMs: z.coerce.number().int().min(0).max(600_000),

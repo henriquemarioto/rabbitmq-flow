@@ -4,6 +4,7 @@ import type { Connection } from '@xyflow/react';
 import { useCallback } from 'react';
 import { usesRoutingKey, type DestinationType } from '@/domain/broker';
 import { parseNodeId } from '@/domain/layout';
+import { useI18n } from '@/i18n/react';
 import { playgroundApi as api } from '../api/playground-api';
 import { useDialogs } from '../components/dialogs/dialog-provider';
 import { text } from '../model/form-spec';
@@ -17,6 +18,7 @@ import type { CommandDeps } from './types';
  */
 export function useConnectionCommand({ topology, run }: CommandDeps) {
   const { ask } = useDialogs();
+  const { t } = useI18n();
 
   return useCallback(
     async (connection: Connection) => {
@@ -31,24 +33,24 @@ export function useConnectionCommand({ topology, run }: CommandDeps) {
         const type = target.kind === 'exchange' ? exchangeType(target.key) : undefined;
         if (type && usesRoutingKey(type)) {
           const v = await ask({
-            title: `Publicar em "${target.key}" (${type})`,
+            title: t('connect.publishTo', { name: target.key, type }),
             fields: routingKeyForm(type),
             initial: { routingKey: producer?.routingKey },
-            submitLabel: 'Conectar',
+            submitLabel: t('connect.connect'),
           });
           if (!v) return;
           patch.routingKey = text(v, 'routingKey');
         } else if (type === 'headers') {
           const v = await ask({
-            title: `Publicar em "${target.key}" (headers)`,
-            fields: headersForm('Headers da mensagem (chave=valor, um por linha)'),
+            title: t('connect.publishTo', { name: target.key, type: 'headers' }),
+            fields: headersForm('form.messageHeaders'),
             initial: { headers: headersToText(producer?.headers) },
-            submitLabel: 'Conectar',
+            submitLabel: t('connect.connect'),
           });
           if (!v) return;
           patch.headers = parseHeadersText(text(v, 'headers'));
         }
-        await run(() => api.producers.update(source.key, patch), 'Producer conectado');
+        await run(() => api.producers.update(source.key, patch), t('toast.producerConnected'));
         return;
       }
 
@@ -64,46 +66,46 @@ export function useConnectionCommand({ topology, run }: CommandDeps) {
         };
         if (type && usesRoutingKey(type)) {
           const v = await ask({
-            title: `Binding ${source.key} → ${target.key}`,
-            subtitle:
-              type === 'topic'
-                ? 'Padrões: * casa exatamente uma palavra, # casa zero ou mais. Ex: pedido.*, #.erro'
-                : 'A mensagem chega se a routing key for exatamente igual.',
+            title: t('connect.bindingTitle', { source: source.key, destination: target.key }),
+            subtitle: t(type === 'topic' ? 'connect.bindingTopicHint' : 'connect.bindingDirectHint'),
             fields: bindingKeyForm,
             initial: { routingKey: type === 'direct' ? target.key : '#' },
-            submitLabel: 'Criar binding',
+            submitLabel: t('connect.createBinding'),
           });
           if (!v) return;
           binding.routingKey = text(v, 'routingKey');
         } else if (type === 'headers') {
-          const v = await ask({ title: `Binding ${source.key} → ${target.key} (headers)`, fields: headersBindingForm, submitLabel: 'Criar binding' });
+          const v = await ask({
+            title: t('connect.bindingHeadersTitle', { source: source.key, destination: target.key }),
+            fields: headersBindingForm,
+            submitLabel: t('connect.createBinding'),
+          });
           if (!v) return;
           binding.arguments = { 'x-match': text(v, 'match'), ...parseHeadersText(text(v, 'headers')) };
         }
-        await run(() => api.bindings.create(binding), 'Binding criado');
+        await run(() => api.bindings.create(binding), t('toast.bindingCreated'));
         return;
       }
 
       // fila (saída DLX) → exchange: dead letter exchange
       if (source.kind === 'queue' && target.kind === 'exchange') {
         const v = await ask({
-          title: `Dead letter: ${source.key} → ${target.key}`,
-          subtitle:
-            'Mensagens rejeitadas (nack sem requeue), expiradas por TTL ou descartadas por overflow serão republicadas nesta exchange.',
+          title: t('connect.deadLetterTitle', { source: source.key, destination: target.key }),
+          subtitle: t('connect.deadLetterHint'),
           fields: deadLetterForm,
-          submitLabel: 'Definir DLX',
+          submitLabel: t('connect.setDeadLetter'),
         });
         if (!v) return;
-        await run(() => api.queues.setDeadLetter(source.key, { exchange: target.key, routingKey: text(v, 'routingKey') }), 'Dead letter exchange definida');
+        await run(() => api.queues.setDeadLetter(source.key, { exchange: target.key, routingKey: text(v, 'routingKey') }), t('toast.deadLetterSet'));
         return;
       }
 
       // fila → consumer: começa a consumir
       if (source.kind === 'queue' && target.kind === 'consumer') {
         const updated = await run(() => api.consumers.update(target.key, { queue: source.key }));
-        if (updated) await run(() => api.consumers.start(target.key), `Consumer consumindo de "${source.key}"`);
+        if (updated) await run(() => api.consumers.start(target.key), t('toast.consumerConsuming', { queue: source.key }));
       }
     },
-    [ask, run, topology],
+    [ask, run, topology, t],
   );
 }

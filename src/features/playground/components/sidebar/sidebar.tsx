@@ -1,6 +1,7 @@
 'use client';
 
 import type { NodeKind } from '@/domain/layout';
+import { useI18n } from '@/i18n/react';
 import type { ScenarioSummary } from '@/shared/contracts';
 import { Legend } from './legend';
 import { Palette } from './palette';
@@ -17,16 +18,17 @@ interface SidebarProps {
 }
 
 export function Sidebar({ scenarios, busy, readOnly, onCreate, onLoadScenario }: SidebarProps) {
+  const { t } = useI18n();
   return (
     <aside className={styles.sidebar}>
-      <h3 className={styles.title}>Componentes</h3>
-      {readOnly ? <p className={styles.hint}>{readOnly}</p> : <p className={styles.hint}>Arraste para o canvas (ou clique)</p>}
+      <h3 className={styles.title}>{t('sidebar.components')}</h3>
+      <p className={styles.hint}>{readOnly ?? t('sidebar.dragHint')}</p>
       <Palette disabled={!!readOnly} onCreate={onCreate} />
 
-      <h3 className={styles.title}>Cenários prontos</h3>
+      <h3 className={styles.title}>{t('sidebar.scenarios')}</h3>
       <ScenarioList scenarios={scenarios} disabled={busy || !!readOnly} onLoad={onLoadScenario} />
 
-      <h3 className={styles.title}>Legenda</h3>
+      <h3 className={styles.title}>{t('sidebar.legend')}</h3>
       <Legend />
     </aside>
   );

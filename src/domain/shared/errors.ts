@@ -1,6 +1,8 @@
+import { format, raw, type Message } from '@/i18n';
+
 /**
  * Erros de negócio. Cada camada externa decide como representá-los
- * (ex.: a camada HTTP traduz `code` para status code).
+ * (ex.: a camada HTTP traduz `code` para status code e `detail` para o idioma do usuário).
  */
 export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'PRECONDITION' | 'FORBIDDEN' | 'UPSTREAM';
 
@@ -15,34 +17,40 @@ export class AppError extends Error {
 
   constructor(
     readonly code: ErrorCode,
-    message: string,
+    /** Mensagem traduzível; `message` (Error) guarda a versão em inglês para logs. */
+    readonly detail: Message,
     options?: ErrorOptions,
   ) {
-    super(message, options);
+    super(format('en', detail), options);
     this.name = 'AppError';
   }
 
-  static validation(message: string): AppError {
-    return new AppError('VALIDATION', message);
+  static validation(detail: Message): AppError {
+    return new AppError('VALIDATION', detail);
   }
 
-  static notFound(message: string): AppError {
-    return new AppError('NOT_FOUND', message);
+  static notFound(detail: Message): AppError {
+    return new AppError('NOT_FOUND', detail);
   }
 
-  static precondition(message: string): AppError {
-    return new AppError('PRECONDITION', message);
+  static precondition(detail: Message): AppError {
+    return new AppError('PRECONDITION', detail);
   }
 
   /** Operação recusada pelas regras de proteção do broker. */
-  static forbidden(message: string): AppError {
-    return new AppError('FORBIDDEN', message);
+  static forbidden(detail: Message): AppError {
+    return new AppError('FORBIDDEN', detail);
   }
 
-  static upstream(message: string, cause?: unknown): AppError {
-    return new AppError('UPSTREAM', message, { cause });
+  static upstream(detail: Message, cause?: unknown): AppError {
+    return new AppError('UPSTREAM', detail, { cause });
   }
 }
 
 export const isAppError = (value: unknown): value is AppError =>
   typeof value === 'object' && value !== null && (value as Record<symbol, unknown>)[APP_ERROR] === true;
+
+/** Mensagem de qualquer erro: a traduzível de um `AppError` ou o texto original. */
+export const errorMessage = (error: unknown): Message =>
+  isAppError(error) ? error.detail : raw((error as Error)?.message ?? String(error));
+

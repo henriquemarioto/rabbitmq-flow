@@ -85,6 +85,6 @@ describe('ConsumerService', () => {
   it('exige fila para iniciar', async () => {
     const service = build(0.9);
     const c = service.create({ name: 'w' });
-    await expect(service.start(c.id)).rejects.toThrow(/Conecte/);
+    await expect(service.start(c.id)).rejects.toThrow(/Connect/);
   });
 });

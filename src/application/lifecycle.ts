@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import type { AccessGuard } from './access/access-guard';
 import type { EventLog, MessageBus } from './ports';
 import type { ConsumerService } from './simulation/consumer-service';
@@ -28,23 +29,23 @@ export class ApplicationLifecycle {
     await bus.connect({
       onConnectionLost: () => {
         consumers.forgetWorkers();
-        events.record({ type: 'error', source: 'broker', text: 'Conexão AMQP perdida, reconectando...' });
+        events.record({ type: 'error', source: 'broker', message: msg('event.amqpLost') });
       },
       onReconnected: () => {
-        events.record({ type: 'info', source: 'broker', text: 'Conexão AMQP restabelecida' });
+        events.record({ type: 'info', source: 'broker', message: msg('event.amqpRestored') });
         if (!readOnly) void consumers.resume();
       },
       onReturned: (message) => {
         events.record({
           type: 'returned',
           source: message.source,
-          text: `Mensagem não roteada (sem binding) em "${message.exchange || '(default)'}" rk="${message.routingKey}"`,
+          message: msg('event.unrouted', { exchange: message.exchange || '(default)', routingKey: message.routingKey }),
           payload: message.payload,
         });
       },
     });
     if (readOnly) {
-      events.record({ type: 'info', source: 'admin', text: 'Modo somente leitura: producers e consumers simulados não são retomados' });
+      events.record({ type: 'info', source: 'admin', message: msg('event.readOnlyNoResume') });
       return;
     }
     await consumers.resume();

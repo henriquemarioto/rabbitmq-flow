@@ -1,5 +1,6 @@
 import type { MessageHeaders, OutgoingMessage } from '../broker/message';
 import { DEFAULT_EXCHANGE_NAME } from '../broker/exchange';
+import { msg } from '@/i18n';
 import { AppError } from '../shared/errors';
 import { clamp } from '../shared/math';
 import { renderPayload } from './payload-template';
@@ -36,7 +37,7 @@ export type ProducerSettings = Omit<Producer, 'id' | 'published' | 'autoStart'>;
 export type ProducerPatch = Partial<ProducerSettings>;
 
 export const PRODUCER_RATE = { min: 0.1, max: 50 } as const;
-export const DEFAULT_PRODUCER_PAYLOAD = '{"pedido": {{n}}, "valor": {{rand}}, "ts": "{{ts}}"}';
+export const DEFAULT_PRODUCER_PAYLOAD = '{"order": {{n}}, "amount": {{rand}}, "ts": "{{ts}}"}';
 
 export const clampProducerRate = (rate: number): number =>
   clamp(Number.isFinite(rate) && rate > 0 ? rate : 1, PRODUCER_RATE.min, PRODUCER_RATE.max);
@@ -69,7 +70,7 @@ export function applyProducerPatch(producer: Producer, patch: ProducerPatch): Pr
  */
 export function nextMessage(producer: Producer, ctx: { now: Date; random: Randomness }): OutgoingMessage {
   const target = producer.target;
-  if (!target) throw AppError.precondition('Conecte o producer a uma exchange ou fila primeiro');
+  if (!target) throw AppError.precondition(msg('producer.notConnected'));
   const sequence = producer.published + 1;
   const toQueue = target.type === 'queue';
   return {

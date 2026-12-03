@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useI18n } from '@/i18n/react';
 import { Button, Field, Input, Modal } from '@/ui';
 import type { FormRequest, FormValues } from '../../model/form-spec';
 import { FormDialog } from './form-dialog';
@@ -60,6 +61,7 @@ export function useDialogs(): Dialogs {
 
 function ConfirmDialog({ request, onDone }: { request: ConfirmRequest; onDone(ok: boolean): void }) {
   const [typed, setTyped] = useState('');
+  const { t } = useI18n();
   const required = request.requireText;
   const ready = required === undefined || typed === required;
 
@@ -73,16 +75,16 @@ function ConfirmDialog({ request, onDone }: { request: ConfirmRequest; onDone(ok
       }}
       footer={
         <>
-          <Button onClick={() => onDone(false)}>Cancelar</Button>
+          <Button onClick={() => onDone(false)}>{t('common.cancel')}</Button>
           <Button type="submit" variant={request.danger ? 'danger' : 'primary'} autoFocus={required === undefined} disabled={!ready}>
-            {request.confirmLabel ?? 'Confirmar'}
+            {request.confirmLabel ?? t('common.confirm')}
           </Button>
         </>
       }
     >
       <div>{request.message}</div>
       {required !== undefined && (
-        <Field label={<>Digite <code>{required}</code> para confirmar</>}>
+        <Field label={<>{t('confirm.typePrefix')} <code>{required}</code> {t('confirm.typeSuffix')}</>}>
           <Input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
         </Field>
       )}

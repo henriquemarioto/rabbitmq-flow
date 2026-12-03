@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/i18n/react';
 import { Button, KeyValue, Section } from '@/ui';
 import { useAccess } from '../../commands/access-context';
 import { useCommands } from '../../commands/commands-context';
@@ -13,6 +14,7 @@ import { QueueMessages } from './queue-messages';
 export function QueueInspector({ node }: { node: QueueNode }) {
   const commands = useCommands();
   const access = useAccess();
+  const { t } = useI18n();
   const { queue, role, managed } = node.data;
   const modifyDenied = access.modify('queue', queue.name);
   const destroyDenied = access.destroy('queue', queue.name);
@@ -20,14 +22,14 @@ export function QueueInspector({ node }: { node: QueueNode }) {
 
   return (
     <>
-      <InspectorHeader kind={QUEUE_ROLE_STYLE[role].label} name={queue.name} color={QUEUE_ROLE_STYLE[role].color} />
+      <InspectorHeader kind={t(QUEUE_ROLE_STYLE[role].label)} name={queue.name} color={QUEUE_ROLE_STYLE[role].color} />
       <Section>
-        <KeyValue label="Origem" value={managed ? 'criada por este dashboard' : 'externa'} />
-        <KeyValue label="Tipo" value={queue.type} />
-        <KeyValue label="Estado" value={queue.state} />
+        <KeyValue label={t('inspector.origin')} value={t(managed ? 'inspector.originManaged' : 'inspector.originExternal')} />
+        <KeyValue label={t('form.type')} value={queue.type} />
+        <KeyValue label={t('inspector.state')} value={queue.state} />
         <KeyValue label="Durable" value={queue.durable} />
-        <KeyValue label="Prontas (ready)" value={queue.ready} />
-        <KeyValue label="Sem ack (unacked)" value={queue.unacked} />
+        <KeyValue label={t('inspector.ready')} value={queue.ready} />
+        <KeyValue label={t('inspector.unacked')} value={queue.unacked} />
         <KeyValue label="Consumers" value={queue.consumers} />
         <KeyValue label="Publish" value={`${perSecond(queue.ratePublish)} msg`} />
         <KeyValue label="Deliver" value={`${perSecond(queue.rateDeliver)} msg`} />
@@ -38,7 +40,7 @@ export function QueueInspector({ node }: { node: QueueNode }) {
         <KeyValue label="Policy" value={queue.policy} />
       </Section>
       {args.length > 0 && (
-        <Section title="Argumentos">
+        <Section title={t('inspector.arguments')}>
           {args.map(([key, value]) => (
             <KeyValue key={key} label={key} value={String(value)} />
           ))}
@@ -47,22 +49,22 @@ export function QueueInspector({ node }: { node: QueueNode }) {
       {(modifyDenied || destroyDenied) && <p className={styles.muted}>{modifyDenied ?? destroyDenied}</p>}
       <div className={styles.actions}>
         <Button variant="primary" block disabled={!!modifyDenied} onClick={() => void commands.queue.publish(queue)}>
-          Publicar mensagem…
+          {t('inspector.publishMessage')}
         </Button>
         <Button block disabled={!!destroyDenied} onClick={() => void commands.queue.purge(queue.name)}>
-          Purge (esvaziar)
+          {t('inspector.purge')}
         </Button>
         {queue.deadLetterExchange ? (
           <Button block disabled={!!modifyDenied} onClick={() => void commands.queue.removeDeadLetter(queue.name)}>
-            Remover DLX
+            {t('removeDeadLetter.confirm')}
           </Button>
         ) : (
           <Button block disabled={!!modifyDenied} onClick={() => void commands.queue.createDeadLetterQueue(queue.name)}>
-            Criar DLX + DLQ
+            {t('inspector.createDlq')}
           </Button>
         )}
         <Button variant="danger" block disabled={!!destroyDenied} onClick={() => void commands.removeNodes([node])}>
-          Remover fila
+          {t('inspector.removeQueue')}
         </Button>
       </div>
       <QueueMessages key={queue.name} queue={queue.name} denied={modifyDenied} />

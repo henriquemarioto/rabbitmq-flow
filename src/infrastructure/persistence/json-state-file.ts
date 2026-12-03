@@ -101,7 +101,7 @@ export class JsonStateFile {
       fs.writeFileSync(tmp, JSON.stringify(snapshot, null, 2), { mode: 0o600 });
       fs.renameSync(tmp, this.file);
     } catch (error) {
-      console.error('Falha ao salvar estado', (error as Error).message);
+      console.error('Failed to save state', (error as Error).message);
     }
   }
 }

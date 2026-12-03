@@ -1,4 +1,5 @@
 import { AppError } from '@/domain/shared/errors';
+import { msg } from '@/i18n';
 
 export type HttpMethod = 'GET' | 'PUT' | 'POST' | 'DELETE';
 
@@ -32,7 +33,7 @@ export class ManagementClient {
       });
     } catch (error) {
       const timedOut = (error as Error)?.name === 'TimeoutError';
-      throw AppError.upstream(timedOut ? 'RabbitMQ Management API não respondeu a tempo' : 'RabbitMQ Management API indisponível', error);
+      throw AppError.upstream(msg(timedOut ? 'management.timeout' : 'management.unavailable'), error);
     }
     if (response.status === 201 || response.status === 204) return null as T;
 
@@ -43,13 +44,12 @@ export class ManagementClient {
   }
 
   private toError(response: Response, data: unknown): AppError {
-    const reason = (isRecord(data) && (data.reason ?? data.error)) || response.statusText;
-    const message = `RabbitMQ: ${String(reason)}`;
-    if (response.status === 404) return AppError.notFound(message);
-    if (response.status === 401) return AppError.upstream('RabbitMQ recusou as credenciais da Management API (RABBITMQ_USER/RABBITMQ_PASS)');
-    if (response.status === 403) return AppError.forbidden(`O usuário da Management API não tem permissão para esta operação. ${message}`);
-    if (response.status >= 500) return AppError.upstream(message);
-    return AppError.validation(message);
+    const reason = String((isRecord(data) && (data.reason ?? data.error)) || response.statusText);
+    if (response.status === 404) return AppError.notFound(msg('management.notFound', { reason }));
+    if (response.status === 401) return AppError.upstream(msg('management.unauthorized'));
+    if (response.status === 403) return AppError.forbidden(msg('management.forbidden', { reason }));
+    if (response.status >= 500) return AppError.upstream(msg('management.error', { reason }));
+    return AppError.validation(msg('management.error', { reason }));
   }
 }
 

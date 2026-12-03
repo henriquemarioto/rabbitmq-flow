@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { Space_Grotesk, Space_Mono } from 'next/font/google';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { HTML_LANG, LOCALE_COOKIE, resolveLocale } from '@/i18n';
+import { LocaleProvider } from '@/i18n/react';
 import '@xyflow/react/dist/style.css';
 import '@/features/playground/components/canvas/flow-theme.css';
 import './globals.css';
@@ -10,13 +13,16 @@ const mono = Space_Mono({ subsets: ['latin'], variable: '--font-space-mono', wei
 
 export const metadata: Metadata = {
   title: 'RabbitMQ Flow',
-  description: 'Dashboard interativo para aprender RabbitMQ: exchanges, filas, bindings, DLX e mensagens em tempo real.',
+  description: 'Visual dashboard for RabbitMQ: topology, live message flow, simulated producers/consumers and safe management.',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const locale = resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value);
   return (
-    <html lang="pt-BR" className={`${grotesk.variable} ${mono.variable}`}>
-      <body>{children}</body>
+    <html lang={HTML_LANG[locale]} className={`${grotesk.variable} ${mono.variable}`}>
+      <body>
+        <LocaleProvider initialLocale={locale}>{children}</LocaleProvider>
+      </body>
     </html>
   );
 }

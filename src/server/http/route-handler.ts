@@ -2,6 +2,7 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { ZodError, type ZodType, z } from 'zod';
 import { isAppError, type ErrorCode } from '@/domain/shared/errors';
+import { format, isMessageKey, LOCALE_COOKIE, resolveLocale, translate, type Locale } from '@/i18n';
 import type { ApiErrorBody } from '@/shared/contracts';
 import { getContainer, type Container } from '../container';
 
@@ -43,7 +44,7 @@ export function route<P = Record<string, never>>(handler: Handler<P>, options: R
       const result = await handler({ request, params, app });
       return NextResponse.json(result ?? { ok: true });
     } catch (error) {
-      return toErrorResponse(error);
+      return toErrorResponse(error, requestLocale(request));
     }
   };
 }
@@ -57,15 +58,27 @@ export function readQuery<T extends ZodType>(request: Request, schema: T): z.out
   return schema.parse(Object.fromEntries(new URL(request.url).searchParams));
 }
 
-function toErrorResponse(error: unknown): Response {
+/** Idioma do usuário (cookie definido pela interface); inglês por padrão. */
+export function requestLocale(request: Request): Locale {
+  const cookie = request.headers
+    .get('cookie')
+    ?.split(';')
+    .map((part) => part.trim().split('='))
+    .find(([name]) => name === LOCALE_COOKIE)?.[1];
+  return resolveLocale(cookie);
+}
+
+function toErrorResponse(error: unknown, locale: Locale): Response {
   if (error instanceof ZodError) {
-    const message = error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
+    // Mensagens próprias dos schemas são chaves de tradução; as do zod já vêm em inglês.
+    const text = (m: string) => (isMessageKey(m) ? translate(locale, m) : m);
+    const message = error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${text(i.message)}` : text(i.message))).join('; ');
     return json({ error: message, details: z.flattenError(error) }, 400);
   }
-  if (isAppError(error)) return json({ error: error.message }, STATUS_BY_CODE[error.code]);
+  if (isAppError(error)) return json({ error: format(locale, error.detail) }, STATUS_BY_CODE[error.code]);
   // Erros inesperados podem carregar detalhes internos: o cliente recebe uma mensagem genérica.
   console.error(error);
-  return json({ error: 'Erro interno do servidor. Veja os logs para detalhes.' }, 500);
+  return json({ error: translate(locale, 'error.internal') }, 500);
 }
 
 const json = (body: ApiErrorBody, status: number) => NextResponse.json(body, { status });

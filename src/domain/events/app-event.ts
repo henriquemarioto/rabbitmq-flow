@@ -1,3 +1,5 @@
+import type { Message } from '@/i18n';
+
 export const EVENT_TYPES = ['published', 'consumed', 'acked', 'rejected', 'requeued', 'returned', 'info', 'error'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -7,7 +9,8 @@ export interface AppEvent {
   ts: number;
   type: EventType;
   source: string;
-  text: string;
+  /** Texto traduzível (o log é compartilhado: cada cliente o exibe no próprio idioma). */
+  message: Message;
   payload?: string;
 }
 

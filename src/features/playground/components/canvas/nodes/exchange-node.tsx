@@ -2,6 +2,7 @@
 
 import type { NodeProps } from '@xyflow/react';
 import { memo } from 'react';
+import { useI18n } from '@/i18n/react';
 import { Badge, ExchangeIcon } from '@/ui';
 import { HANDLES } from '../../../model/connection-rules';
 import { perSecond } from '../../../model/format';
@@ -11,6 +12,7 @@ import { ExternalBadge } from './external-badge';
 import { NodeCard, Port, nodeStyles as s } from './node-card';
 
 export const ExchangeNode = memo(function ExchangeNode({ data: { exchange, managed }, selected }: NodeProps<ExchangeNodeType>) {
+  const { t } = useI18n();
   return (
     <NodeCard
       kind="Exchange"
@@ -23,8 +25,8 @@ export const ExchangeNode = memo(function ExchangeNode({ data: { exchange, manag
     >
       <Port type="target" side="left" id={HANDLES.in} color={NODE_COLORS.exchange} />
       <div className={`${s.stats} ${s.small}`}>
-        <span title="Entrada (msg/s)">in {perSecond(exchange.rateIn)}</span>
-        <span title="Saída (msg/s)">out {perSecond(exchange.rateOut)}</span>
+        <span title={t('node.exchange.inTitle')}>in {perSecond(exchange.rateIn)}</span>
+        <span title={t('node.exchange.outTitle')}>out {perSecond(exchange.rateOut)}</span>
       </div>
       <div className={s.tags}>
         {!managed && <ExternalBadge />}

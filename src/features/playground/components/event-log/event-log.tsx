@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { EVENT_TYPES, type EventType } from '@/domain/events/app-event';
+import { useI18n } from '@/i18n/react';
 import type { AppEvent } from '@/shared/contracts';
 import { cn } from '@/ui';
 import styles from './event-log.module.css';
@@ -14,7 +15,7 @@ const EVENT_STYLE: Record<EventType, { label: string; color: string }> = {
   requeued: { label: 'requeue', color: 'var(--yellow)' },
   returned: { label: 'returned', color: 'var(--violet)' },
   info: { label: 'info', color: 'var(--paper)' },
-  error: { label: 'erro', color: 'var(--pink)' },
+  error: { label: 'error', color: 'var(--pink)' },
 };
 
 const VISIBLE_LIMIT = 200;
@@ -28,6 +29,7 @@ interface EventLogProps {
 export function EventLog({ events, onClear }: EventLogProps) {
   const [open, setOpen] = useState(false); // minimizado por padrão: o canvas é o foco
   const [hidden, setHidden] = useState<ReadonlySet<EventType>>(new Set());
+  const { t, f } = useI18n();
 
   const toggleType = (type: EventType) =>
     setHidden((current) => {
@@ -43,9 +45,9 @@ export function EventLog({ events, onClear }: EventLogProps) {
     <section className={styles.log}>
       <div className={styles.head}>
         <button type="button" className={styles.toggle} onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? '▾' : '▸'} Log de eventos
+          {open ? '▾' : '▸'} {t('log.title')}
         </button>
-        <span className={styles.count}>{events.length} eventos</span>
+        <span className={styles.count}>{t('log.count', { count: events.length })}</span>
         <div className={styles.filters}>
           {EVENT_TYPES.map((type) => (
             <button
@@ -60,12 +62,12 @@ export function EventLog({ events, onClear }: EventLogProps) {
           ))}
         </div>
         <button type="button" className={styles.clear} onClick={onClear}>
-          Limpar
+          {t('log.clear')}
         </button>
       </div>
       {open && (
         <div className={styles.body}>
-          {visible.length === 0 && <div className={styles.empty}>Nada por aqui ainda. Publique alguma mensagem!</div>}
+          {visible.length === 0 && <div className={styles.empty}>{t('log.empty')}</div>}
           {visible.map((event) => (
             <div key={event.id} className={styles.row}>
               <span className={styles.time}>{new Date(event.ts).toLocaleTimeString()}</span>
@@ -73,7 +75,7 @@ export function EventLog({ events, onClear }: EventLogProps) {
                 {EVENT_STYLE[event.type].label}
               </span>
               <span className={styles.source}>{event.source}</span>
-              <span>{event.text}</span>
+              <span>{f(event.message)}</span>
               {event.payload && <code className={styles.payload}>{event.payload}</code>}
             </div>
           ))}

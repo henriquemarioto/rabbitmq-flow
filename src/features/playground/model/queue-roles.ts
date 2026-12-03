@@ -1,3 +1,4 @@
+import type { MessageKey } from '@/i18n';
 import type { Topology } from '@/shared/contracts';
 import { COLORS, NODE_COLORS } from './theme';
 
@@ -9,10 +10,10 @@ import { COLORS, NODE_COLORS } from './theme';
  */
 export type QueueRole = 'main' | 'deadLetter' | 'retry';
 
-export const QUEUE_ROLE_STYLE: Record<QueueRole, { label: string; color: string }> = {
-  main: { label: 'Queue', color: NODE_COLORS.queue },
-  deadLetter: { label: 'Dead Letter Queue', color: COLORS.red },
-  retry: { label: 'Retry Queue', color: COLORS.violet },
+export const QUEUE_ROLE_STYLE: Record<QueueRole, { label: MessageKey; color: string }> = {
+  main: { label: 'role.queue', color: NODE_COLORS.queue },
+  deadLetter: { label: 'role.deadLetter', color: COLORS.red },
+  retry: { label: 'role.retry', color: COLORS.violet },
 };
 
 export function classifyQueues(topology: Topology): Map<string, QueueRole> {

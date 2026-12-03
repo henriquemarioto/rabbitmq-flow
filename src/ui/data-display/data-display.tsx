@@ -1,4 +1,7 @@
+'use client';
+
 import type { ReactNode } from 'react';
+import { useI18n } from '@/i18n/react';
 import { cn } from '../cn';
 import styles from './data-display.module.css';
 
@@ -20,8 +23,9 @@ type Primitive = string | number | boolean | null | undefined;
 
 /** Linha chave/valor. Valores vazios não são renderizados. */
 export function KeyValue({ label, value }: { label: ReactNode; value: Primitive }) {
+  const { t } = useI18n();
   if (value === null || value === undefined || value === '') return null;
-  const display = typeof value === 'boolean' ? (value ? 'sim' : 'não') : String(value);
+  const display = typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : String(value);
   return (
     <div className={styles.kv}>
       <span className={styles.kvKey}>{label}</span>

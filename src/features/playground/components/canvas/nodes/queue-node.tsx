@@ -2,6 +2,7 @@
 
 import type { NodeProps } from '@xyflow/react';
 import { memo } from 'react';
+import { useI18n, type I18n } from '@/i18n/react';
 import { Badge, QueueIcon, cn } from '@/ui';
 import { useAccess } from '../../../commands/access-context';
 import { useCommands } from '../../../commands/commands-context';
@@ -19,13 +20,14 @@ const TUBE_CAPACITY = 22;
 export const QueueNode = memo(function QueueNode({ data: { queue, role, managed }, selected }: NodeProps<QueueNodeType>) {
   const { queue: commands } = useCommands();
   const access = useAccess();
+  const { t } = useI18n();
   const modifyDenied = access.modify('queue', queue.name);
   const maxPriority = queue.arguments['x-max-priority'];
 
   return (
     <NodeCard
       wide
-      kind={QUEUE_ROLE_STYLE[role].label}
+      kind={t(QUEUE_ROLE_STYLE[role].label)}
       icon={<QueueIcon />}
       color={QUEUE_ROLE_STYLE[role].color}
       title={queue.name}
@@ -34,16 +36,16 @@ export const QueueNode = memo(function QueueNode({ data: { queue, role, managed 
       badge={<Badge mono>{queue.type}</Badge>}
     >
       <Port type="target" side="left" id={HANDLES.in} color={NODE_COLORS.queue} />
-      <MessageTube ready={queue.ready} unacked={queue.unacked} />
+      <MessageTube ready={queue.ready} unacked={queue.unacked} t={t} />
       <div className={s.stats}>
-        <span title="Prontas para entrega">
+        <span title={t('node.queue.readyTitle')}>
           <b>{compact(queue.ready)}</b> ready
         </span>
-        <span title="Entregues, aguardando ack">
+        <span title={t('node.queue.unackedTitle')}>
           <b>{compact(queue.unacked)}</b> unacked
         </span>
-        <span title="Consumers conectados">
-          <b>{queue.consumers}</b> cons.
+        <span title={t('node.queue.consumersTitle')}>
+          <b>{queue.consumers}</b> {t('node.queue.consumersShort')}
         </span>
       </div>
       <div className={`${s.stats} ${s.small}`}>
@@ -64,36 +66,36 @@ export const QueueNode = memo(function QueueNode({ data: { queue, role, managed 
         )}
       </div>
       <div className={s.actions}>
-        <NodeButton title="Publicar mensagem de teste direto na fila" denied={modifyDenied} onClick={() => commands.quickPublish(queue.name)}>
+        <NodeButton title={t('node.queue.quickPublish')} denied={modifyDenied} onClick={() => commands.quickPublish(queue.name)}>
           +1
         </NodeButton>
-        <NodeButton title="Esvaziar fila" denied={access.destroy('queue', queue.name)} onClick={() => void commands.purge(queue.name)}>
+        <NodeButton title={t('node.queue.purge')} denied={access.destroy('queue', queue.name)} onClick={() => void commands.purge(queue.name)}>
           Purge
         </NodeButton>
         {!queue.deadLetterExchange && role === 'main' && (
-          <NodeButton title="Criar DLX + DLQ para esta fila" variant="danger" denied={modifyDenied} onClick={() => void commands.createDeadLetterQueue(queue.name)}>
+          <NodeButton title={t('node.queue.createDlq')} variant="danger" denied={modifyDenied} onClick={() => void commands.createDeadLetterQueue(queue.name)}>
             + DLQ
           </NodeButton>
         )}
       </div>
-      <Port type="source" side="right" id={HANDLES.out} color={outputColor('queue', HANDLES.out)} title="arraste até um consumer" />
-      <Port type="source" side="bottom" id={HANDLES.deadLetter} color={outputColor('queue', HANDLES.deadLetter)} title="arraste até uma exchange para definir a DLX" />
+      <Port type="source" side="right" id={HANDLES.out} color={outputColor('queue', HANDLES.out)} title={t('node.queue.outHint')} />
+      <Port type="source" side="bottom" id={HANDLES.deadLetter} color={outputColor('queue', HANDLES.deadLetter)} title={t('node.queue.deadLetterHint')} />
     </NodeCard>
   );
 });
 
 /** Visualização das mensagens na fila: laranja = ready, amarelo = unacked. */
-function MessageTube({ ready, unacked }: { ready: number; unacked: number }) {
+function MessageTube({ ready, unacked, t }: { ready: number; unacked: number; t: I18n['t'] }) {
   const total = ready + unacked;
   const pills = Math.min(total, TUBE_CAPACITY);
   const unackedPills = Math.min(unacked, pills);
   return (
-    <div className={s.tube} title={`${ready} prontas · ${unacked} aguardando ack`}>
+    <div className={s.tube} title={t('node.queue.tubeTitle', { ready, unacked })}>
       {Array.from({ length: pills }, (_, i) => (
         <span key={i} className={cn(s.pill, i >= pills - unackedPills && s.unacked)} />
       ))}
       {total > TUBE_CAPACITY && <span className={s.tubeMore}>+{compact(total - TUBE_CAPACITY)}</span>}
-      {total === 0 && <span className={s.tubeEmpty}>vazia</span>}
+      {total === 0 && <span className={s.tubeEmpty}>{t('node.queue.empty')}</span>}
     </div>
   );
 }

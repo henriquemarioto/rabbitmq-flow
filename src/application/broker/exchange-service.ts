@@ -1,4 +1,5 @@
 import type { ExchangeSpec } from '@/domain/broker';
+import { msg, type Message } from '@/i18n';
 import type { AccessGuard } from '../access/access-guard';
 import type { BrokerAdmin, EventLog } from '../ports';
 
@@ -14,7 +15,7 @@ export class ExchangeService {
     if (spec.alternateExchange) await this.guard.assertCanTarget('exchange', spec.alternateExchange);
     await this.admin.declareExchange(spec);
     reservation.commit();
-    this.log(`Exchange "${spec.name}" (${spec.type}) criada`);
+    this.log(msg('event.exchangeCreated', { name: spec.name, type: spec.type }));
   }
 
   /** `confirm` precisa repetir o nome da exchange. */
@@ -22,10 +23,10 @@ export class ExchangeService {
     this.guard.assertCanDestroy('exchange', name, confirm);
     await this.admin.deleteExchange(name);
     this.guard.forget('exchange', name);
-    this.log(`Exchange "${name}" removida`);
+    this.log(msg('event.exchangeDeleted', { name }));
   }
 
-  private log(text: string): void {
-    this.events.record({ type: 'info', source: 'admin', text });
+  private log(message: Message): void {
+    this.events.record({ type: 'info', source: 'admin', message });
   }
 }

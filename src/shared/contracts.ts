@@ -3,6 +3,7 @@
  * Apenas tipos: nenhum código de servidor vaza para o bundle do cliente.
  */
 import type { AccessSettings } from '@/domain/access';
+import type { Message } from '@/i18n';
 import type { Binding, BrokerOverview, Exchange, PeekedMessage, Queue } from '@/domain/broker';
 import type { AppEvent } from '@/domain/events/app-event';
 import type { Layout } from '@/domain/layout';
@@ -39,8 +40,8 @@ export interface EventsPage {
 
 export interface ScenarioSummary {
   key: string;
-  title: string;
-  description: string;
+  title: Message;
+  description: Message;
 }
 
 export interface Health {

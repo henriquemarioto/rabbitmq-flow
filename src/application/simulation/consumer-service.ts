@@ -1,4 +1,5 @@
-import { AppError } from '@/domain/shared/errors';
+import { AppError, errorMessage } from '@/domain/shared/errors';
+import { msg, type Message } from '@/i18n';
 import { applyConsumerPatch, createConsumer, type Consumer, type ConsumerPatch, type ConsumerSettings, type Randomness } from '@/domain/simulation';
 import type { ConsumerView } from '@/shared/contracts';
 import type { AccessGuard } from '../access/access-guard';
@@ -56,7 +57,7 @@ export class ConsumerService implements InflightTracker {
 
   async start(id: string): Promise<void> {
     const consumer = this.get(id);
-    if (!consumer.queue) throw AppError.precondition('Conecte o consumer a uma fila primeiro');
+    if (!consumer.queue) throw AppError.precondition(msg('consumer.notConnected'));
     if (this.workers.has(id)) return;
     this.assertCanConsume(consumer.queue);
 
@@ -69,25 +70,25 @@ export class ConsumerService implements InflightTracker {
         {
           onMessage: (delivery) => worker.handle(delivery),
           onCancel: () => this.handleCancel(id),
-          onError: (error) => this.deps.events.record({ type: 'error', source: consumer.name, text: error.message }),
+          onError: (error) => this.deps.events.record({ type: 'error', source: consumer.name, message: errorMessage(error) }),
         },
       );
       worker.attach(subscription);
     } catch (error) {
       this.workers.delete(id);
       this.setRunning(id, false);
-      throw AppError.precondition((error as Error).message);
+      throw AppError.precondition(errorMessage(error));
     }
     this.setRunning(id, true);
-    const ack = consumer.autoAck ? 'auto-ack' : 'ack manual';
-    this.log(consumer.name, `Consumindo de "${consumer.queue}" (prefetch=${consumer.prefetch}, ${ack})`);
+    const key = consumer.autoAck ? 'event.consumerStartedAutoAck' : 'event.consumerStarted';
+    this.log(consumer.name, msg(key, { queue: consumer.queue, prefetch: consumer.prefetch }));
   }
 
   async stop(id: string): Promise<void> {
     const wasActive = this.workers.has(id);
     await this.closeWorker(id);
     const consumer = this.setRunning(id, false);
-    if (consumer && wasActive) this.log(consumer.name, 'Consumer parado');
+    if (consumer && wasActive) this.log(consumer.name, msg('event.consumerStopped'));
   }
 
   async stopAll(): Promise<void> {
@@ -105,7 +106,7 @@ export class ConsumerService implements InflightTracker {
     const pending = this.deps.repository.list().filter((c) => c.running && !this.workers.has(c.id));
     await Promise.all(
       pending.map((c) =>
-        this.start(c.id).catch((error: Error) => this.deps.events.record({ type: 'error', source: c.name, text: error.message })),
+        this.start(c.id).catch((error: unknown) => this.deps.events.record({ type: 'error', source: c.name, message: errorMessage(error) })),
       ),
     );
   }
@@ -132,7 +133,7 @@ export class ConsumerService implements InflightTracker {
     void worker?.close();
     const consumer = this.setRunning(id, false);
     if (consumer) {
-      this.deps.events.record({ type: 'error', source: consumer.name, text: `Consumo cancelado pelo broker (fila "${consumer.queue}" removida?)` });
+      this.deps.events.record({ type: 'error', source: consumer.name, message: msg('event.consumerCancelled', { queue: consumer.queue ?? '' }) });
     }
   }
 
@@ -152,11 +153,11 @@ export class ConsumerService implements InflightTracker {
 
   private get(id: string): Consumer {
     const consumer = this.deps.repository.find(id);
-    if (!consumer) throw AppError.notFound('Consumer não encontrado');
+    if (!consumer) throw AppError.notFound(msg('consumer.notFound'));
     return consumer;
   }
 
-  private log(source: string, text: string): void {
-    this.deps.events.record({ type: 'info', source, text });
+  private log(source: string, message: Message): void {
+    this.deps.events.record({ type: 'info', source, message });
   }
 }

@@ -1,11 +1,13 @@
 import { previewPayload } from '@/domain/events/app-event';
 import { decideOutcome, recordOutcome, recordReceived, type Consumer, type DeliveryOutcome, type Randomness } from '@/domain/simulation';
+import { errorMessage } from '@/domain/shared/errors';
+import { msg, type Message } from '@/i18n';
 import type { ConsumerRepository, Delivery, EventLog, Scheduler, Subscription } from '../ports';
 
 const OUTCOME_EVENT = {
-  ack: { type: 'acked', text: (q: string) => `ack ✓ (${q})` },
-  requeue: { type: 'requeued', text: (q: string) => `nack + requeue ↺ (${q})` },
-  reject: { type: 'rejected', text: () => 'reject ✗ → dead-letter (se a fila tiver DLX)' },
+  ack: { type: 'acked', message: (queue: string) => msg('event.acked', { queue }) },
+  requeue: { type: 'requeued', message: (queue: string) => msg('event.requeued', { queue }) },
+  reject: { type: 'rejected', message: () => msg('event.rejected') },
 } as const satisfies Record<DeliveryOutcome, unknown>;
 
 export interface ConsumerWorkerDeps {
@@ -47,7 +49,7 @@ export class ConsumerWorker {
     this.deps.events.record({
       type: 'consumed',
       source: consumer.name,
-      text: `← ${this.queue}${describeDelivery(delivery)}`,
+      message: describeDelivery(this.queue, delivery),
       payload: previewPayload(delivery.payload),
     });
 
@@ -72,12 +74,12 @@ export class ConsumerWorker {
       if (outcome === 'ack') delivery.ack();
       else delivery.nack(outcome === 'requeue');
     } catch (error) {
-      this.deps.events.record({ type: 'error', source: consumer.name, text: (error as Error).message });
+      this.deps.events.record({ type: 'error', source: consumer.name, message: errorMessage(error) });
       return;
     }
     this.update((c) => ({ ...c, stats: recordOutcome(c.stats, outcome) }));
     const event = OUTCOME_EVENT[outcome];
-    this.deps.events.record({ type: event.type, source: consumer.name, text: event.text(this.queue) });
+    this.deps.events.record({ type: event.type, source: consumer.name, message: event.message(this.queue) });
   }
 
   private update(fn: (consumer: Consumer) => Consumer): Consumer | undefined {
@@ -89,9 +91,9 @@ export class ConsumerWorker {
   }
 }
 
-function describeDelivery(delivery: Delivery): string {
+function describeDelivery(queue: string, delivery: Delivery): Message {
   const redelivered = delivery.redelivered ? ' (redelivered)' : '';
   const death = delivery.deaths[0];
-  const deathInfo = death ? ` [x-death: ${death.reason} de "${death.queue}" ×${death.count}]` : '';
-  return `${redelivered}${deathInfo}`;
+  if (!death) return msg('event.consumed', { queue, redelivered });
+  return msg('event.consumedDeadLettered', { queue, redelivered, reason: death.reason, deathQueue: death.queue, count: death.count });
 }

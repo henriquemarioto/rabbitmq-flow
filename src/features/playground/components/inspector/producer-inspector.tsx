@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/i18n/react';
 import { Button, CodeBlock, KeyValue, Section } from '@/ui';
 import { useCommands } from '../../commands/commands-context';
 import type { ProducerNode } from '../../model/graph-types';
@@ -12,40 +13,41 @@ const BURST = 100;
 export function ProducerInspector({ node }: { node: ProducerNode }) {
   const commands = useCommands();
   const { producer } = node.data;
-  const routingKey = producer.target?.type === 'queue' ? producer.target.name : producer.routingKey || '(vazia)';
+  const { t } = useI18n();
+  const routingKey = producer.target?.type === 'queue' ? producer.target.name : producer.routingKey || t('common.emptyValue');
 
   return (
     <>
       <InspectorHeader kind="Producer" name={producer.name} color={NODE_COLORS.producer} />
       <Section>
-        <KeyValue label="Destino" value={producer.target ? `${producer.target.type} "${producer.target.name}"` : '—'} />
+        <KeyValue label={t('inspector.target')} value={producer.target ? `${producer.target.type} "${producer.target.name}"` : '—'} />
         <KeyValue label="Routing key" value={routingKey} />
         <KeyValue label="Headers" value={Object.keys(producer.headers).length ? JSON.stringify(producer.headers) : null} />
-        <KeyValue label="Taxa" value={`${producer.rate} msg/s`} />
-        <KeyValue label="Persistente" value={producer.persistent} />
-        <KeyValue label="Prioridade" value={producer.priority} />
+        <KeyValue label={t('inspector.rate')} value={`${producer.rate} msg/s`} />
+        <KeyValue label={t('inspector.persistent')} value={producer.persistent} />
+        <KeyValue label={t('form.priority')} value={producer.priority} />
         <KeyValue label="Expiration" value={producer.expiration !== null ? `${producer.expiration}ms` : null} />
-        <KeyValue label="Publicadas" value={producer.published} />
-        <KeyValue label="Rodando" value={producer.running} />
+        <KeyValue label={t('inspector.published')} value={producer.published} />
+        <KeyValue label={t('inspector.running')} value={producer.running} />
       </Section>
       <Section title="Payload">
         <CodeBlock>{producer.payload}</CodeBlock>
       </Section>
       <div className={styles.actions}>
         <Button variant={producer.running ? 'dark' : 'success'} block onClick={() => commands.producer.toggle(producer.id, !producer.running)}>
-          {producer.running ? '■ Parar' : '▶ Publicar continuamente'}
+          {producer.running ? `■ ${t('common.stop')}` : `▶ ${t('node.producer.continuous')}`}
         </Button>
         <Button block onClick={() => commands.producer.publish(producer.id, 1)}>
-          Publicar 1
+          {t('inspector.publishOne')}
         </Button>
         <Button block onClick={() => commands.producer.publish(producer.id, BURST)}>
-          Publicar {BURST} (burst)
+          {t('inspector.publishBurst', { count: BURST })}
         </Button>
         <Button variant="accent" block onClick={() => void commands.producer.edit(producer)}>
-          Editar…
+          {t('common.edit')}
         </Button>
         <Button variant="danger" block onClick={() => void commands.removeNodes([node])}>
-          Remover producer
+          {t('inspector.removeProducer')}
         </Button>
       </div>
     </>

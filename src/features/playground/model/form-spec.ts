@@ -1,13 +1,20 @@
-import type { SelectOption } from '@/ui';
+import type { Message, MessageKey } from '@/i18n';
 
 export type FieldValue = string | boolean;
 export type FormValues = Record<string, FieldValue>;
 
+/** Opção de select: o rótulo é traduzível (use `raw()` para nomes de recursos). */
+export interface FieldOption {
+  value: string;
+  label: Message;
+}
+
+/** Textos dos campos são chaves de tradução (resolvidas pelo `FormDialog`). */
 interface BaseField {
   name: string;
-  label: string;
-  hint?: string;
-  placeholder?: string;
+  label: MessageKey;
+  hint?: MessageKey;
+  placeholder?: MessageKey;
   required?: boolean;
   default?: FieldValue;
   /** Exibe o campo apenas quando a condição for verdadeira. */
@@ -19,10 +26,11 @@ export type FieldSpec = BaseField &
     | { type?: 'text' }
     | { type: 'number'; min?: number; max?: number; step?: number }
     | { type: 'textarea'; rows?: number }
-    | { type: 'select'; options: readonly SelectOption[] }
+    | { type: 'select'; options: readonly FieldOption[] }
     | { type: 'checkbox' }
   );
 
+/** `title`, `subtitle` e `submitLabel` já chegam traduzidos (quem abre o formulário conhece o contexto). */
 export interface FormRequest {
   title: string;
   subtitle?: string;

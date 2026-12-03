@@ -15,6 +15,7 @@ import {
 } from '@xyflow/react';
 import type { DragEvent, ReactNode } from 'react';
 import type { NodeKind, Position } from '@/domain/layout';
+import { useI18n } from '@/i18n/react';
 import { EmptyState } from '@/ui';
 import { playgroundApi } from '../../api/playground-api';
 import { isValidConnection } from '../../model/connection-rules';
@@ -42,6 +43,7 @@ export interface FlowCanvasProps {
 /** Superfície do React Flow: arrastar, conectar, soltar itens da paleta. */
 export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onBeforeDelete, onCreate, status, overlay }: FlowCanvasProps) {
   const { screenToFlowPosition } = useReactFlow();
+  const { t } = useI18n();
 
   const onDragOver = (event: DragEvent) => {
     event.preventDefault();
@@ -96,14 +98,14 @@ export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConne
       {status === 'empty' && (
         <div className={styles.overlay}>
           <div className={styles.overlayCard}>
-            <EmptyState title="Canvas vazio">Arraste componentes da barra lateral ou carregue um cenário pronto.</EmptyState>
+            <EmptyState title={t('canvas.emptyTitle')}>{t('canvas.emptyMessage')}</EmptyState>
           </div>
         </div>
       )}
       {status === 'busy' && (
         <div className={styles.overlay}>
           <div className={styles.overlayCard}>
-            <EmptyState title="Montando…" />
+            <EmptyState title={t('canvas.building')} />
           </div>
         </div>
       )}

@@ -19,21 +19,21 @@ export function bootSimulation(): void {
 
   logStartupSummary(app);
   registerShutdown(app);
-  app.lifecycle.start().catch((error: Error) => console.error('Falha no boot da simulação', error));
+  app.lifecycle.start().catch((error: Error) => console.error('Simulation boot failed', error));
 }
 
 function logStartupSummary({ config }: ReturnType<typeof getContainer>): void {
   const { access } = config;
   console.info(`RabbitMQ: ${config.amqp.redactedUrl} | Management API: ${config.management.url} | vhost "${config.management.vhost}"`);
   console.info(
-    `Proteções: READ_ONLY=${access.readOnly} ALLOW_UNMANAGED_WRITES=${access.allowUnmanagedWrites} ` +
+    `Protections: READ_ONLY=${access.readOnly} ALLOW_UNMANAGED_WRITES=${access.allowUnmanagedWrites} ` +
       `PROTECTED_RESOURCES=[${access.protectedPatterns.join(', ')}]`,
   );
   if (!config.auth) {
-    console.warn('⚠️  AUTH_USERNAME/AUTH_PASSWORD não definidos: o dashboard está SEM autenticação. Não exponha esta porta publicamente.');
+    console.warn('⚠️  AUTH_USERNAME/AUTH_PASSWORD not set: the dashboard has NO authentication. Do not expose this port publicly.');
   }
   if (access.allowUnmanagedWrites && !access.readOnly) {
-    console.warn('⚠️  ALLOW_UNMANAGED_WRITES=true: o dashboard pode alterar e apagar recursos que não foram criados por ele.');
+    console.warn('⚠️  ALLOW_UNMANAGED_WRITES=true: the dashboard can modify and delete resources it did not create.');
   }
 }
 
