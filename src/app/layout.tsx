@@ -9,7 +9,7 @@ const grotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-grotesk', 
 const mono = Space_Mono({ subsets: ['latin'], variable: '--font-space-mono', weight: ['400', '700'] });
 
 export const metadata: Metadata = {
-  title: 'RabbitMQ Playground',
+  title: 'RabbitMQ Flow',
   description: 'Dashboard interativo para aprender RabbitMQ: exchanges, filas, bindings, DLX e mensagens em tempo real.',
 };
 

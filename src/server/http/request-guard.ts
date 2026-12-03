@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 
 /** Header exigido em requisições que alteram estado: navegadores não o enviam em requisições cross-site sem CORS (proteção CSRF). */
 export const CSRF_HEADER = 'x-requested-with';
-export const CSRF_VALUE = 'rabbitmq-playground';
+export const CSRF_VALUE = 'rabbitmq-flow';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Rotas sem autenticação (healthcheck de orquestradores). */

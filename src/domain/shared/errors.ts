@@ -8,7 +8,7 @@ export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'PRECONDITION' | 'FORBIDDEN
  * Marca global: o mesmo módulo pode ser carregado em mais de um bundle (ex.: instrumentation
  * e route handlers do Next.js), e aí `instanceof` falha entre as cópias da classe.
  */
-const APP_ERROR = Symbol.for('rabbitmq-playground.app-error');
+const APP_ERROR = Symbol.for('rabbitmq-flow.app-error');
 
 export class AppError extends Error {
   readonly [APP_ERROR] = true;

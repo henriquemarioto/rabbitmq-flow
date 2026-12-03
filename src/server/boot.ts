@@ -38,7 +38,7 @@ function logStartupSummary({ config }: ReturnType<typeof getContainer>): void {
 }
 
 function registerShutdown(app: ReturnType<typeof getContainer>): void {
-  const key = Symbol.for('rabbitmq-playground.shutdown-registered');
+  const key = Symbol.for('rabbitmq-flow.shutdown-registered');
   const g = globalThis as Record<symbol, unknown>;
   if (g[key]) return;
   g[key] = true;

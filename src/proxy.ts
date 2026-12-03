@@ -8,7 +8,7 @@ export function proxy(request: NextRequest) {
     credentialsFromEnv(process.env),
   );
   if (result.ok) return NextResponse.next();
-  const headers: Record<string, string> = result.status === 401 ? { 'WWW-Authenticate': 'Basic realm="RabbitMQ Playground", charset="UTF-8"' } : {};
+  const headers: Record<string, string> = result.status === 401 ? { 'WWW-Authenticate': 'Basic realm="RabbitMQ Flow", charset="UTF-8"' } : {};
   return NextResponse.json({ error: result.error }, { status: result.status, headers });
 }
 

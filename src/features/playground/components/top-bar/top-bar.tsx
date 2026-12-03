@@ -28,7 +28,7 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset }:
       <div className={styles.brand}>
         <LogoIcon size={32} />
         <span>
-          RabbitMQ <b>Playground</b>
+          RabbitMQ <b>Flow</b>
         </span>
       </div>
 

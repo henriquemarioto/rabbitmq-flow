@@ -3,7 +3,7 @@
 services:
   rabbitmq:
     image: rabbitmq:4-management-alpine
-    container_name: rabbitmq-demo-broker
+    container_name: rabbitmq-flow-broker
     hostname: rabbitmq
     ports:
       # Só em localhost: não expõe o broker (guest/guest) para a rede.
@@ -23,7 +23,7 @@ services:
 
   app:
     build: .
-    container_name: rabbitmq-demo-app
+    container_name: rabbitmq-flow-app
     environment:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
       RABBITMQ_MGMT_URL: http://rabbitmq:15672

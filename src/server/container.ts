@@ -109,7 +109,7 @@ function createContainer(): Container {
  * este módulo mais de uma vez (instrumentation, route handlers, HMR em dev),
  * e a simulação (conexão AMQP, timers) precisa ser única.
  */
-const globalKey = Symbol.for('rabbitmq-playground.container');
+const globalKey = Symbol.for('rabbitmq-flow.container');
 type GlobalWithContainer = typeof globalThis & { [globalKey]?: Container };
 
 export function getContainer(): Container {

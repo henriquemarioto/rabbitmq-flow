@@ -19,7 +19,7 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
     method,
     headers: {
       // Exigido pelo servidor em escritas (proteção CSRF, ver src/server/http/request-guard.ts).
-      'X-Requested-With': 'rabbitmq-playground',
+      'X-Requested-With': 'rabbitmq-flow',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

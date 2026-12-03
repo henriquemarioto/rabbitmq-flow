@@ -27,7 +27,7 @@ const schema = z.object({
   RABBITMQ_USER: optional,
   RABBITMQ_PASS: optional,
   RABBITMQ_HEARTBEAT: z.coerce.number().int().min(0).max(600).default(30),
-  RABBITMQ_CONNECTION_NAME: z.string().trim().min(1).default('rabbitmq-playground'),
+  RABBITMQ_CONNECTION_NAME: z.string().trim().min(1).default('rabbitmq-flow'),
   RABBITMQ_MGMT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(10_000),
   MANAGEMENT_UI_URL: optional.pipe(z.url().optional()),
   READ_ONLY: boolean(false),

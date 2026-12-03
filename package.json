@@ -1,5 +1,5 @@
 {
-  "name": "rabbitmq-playground",
+  "name": "rabbitmq-flow",
   "version": "2.0.0",
   "private": true,
   "description": "Dashboard visual para RabbitMQ: topologia, mensagens em tempo real e simulação de producers/consumers",

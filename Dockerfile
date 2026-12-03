@@ -14,7 +14,7 @@ RUN npm run build
 
 # ---------- runtime enxuto
 FROM node:22-alpine AS runtime
-LABEL org.opencontainers.image.title="rabbitmq-playground" \
+LABEL org.opencontainers.image.title="rabbitmq-flow" \
       org.opencontainers.image.description="Dashboard visual para RabbitMQ: topologia, mensagens em tempo real e simulação" \
       org.opencontainers.image.licenses="MIT"
 WORKDIR /app

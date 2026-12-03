@@ -1,4 +1,4 @@
-# RabbitMQ Playground 🐇
+# RabbitMQ Flow 🐇
 
 Dashboard interativo para **visualizar e gerenciar** um RabbitMQ — local ou de produção — e para demonstrar seus conceitos: crie **exchanges, filas, bindings, producers, consumers, DLX/DLQ** arrastando e conectando blocos num canvas, e veja as mensagens fluindo em tempo real.
 
@@ -44,7 +44,7 @@ Sem Docker (Node 22+): `npm ci && npm run build && npm start`, com as variáveis
 | `RABBITMQ_MGMT_URL` | `http(s)://<host da URL>:15672/15671` | Management HTTP API. Pode ter caminho (`https://host/rabbitmq`). Em serviços gerenciados normalmente é `https://<host>`. |
 | `RABBITMQ_USER` / `RABBITMQ_PASS` | os da `RABBITMQ_URL` | Credenciais diferentes para a Management API. |
 | `RABBITMQ_HEARTBEAT` | `30` | Heartbeat AMQP (s), se a URL não tiver `?heartbeat=`. Evita que load balancers derrubem a conexão. |
-| `RABBITMQ_CONNECTION_NAME` | `rabbitmq-playground` | Nome da conexão exibido no RabbitMQ. |
+| `RABBITMQ_CONNECTION_NAME` | `rabbitmq-flow` | Nome da conexão exibido no RabbitMQ. |
 | `RABBITMQ_MGMT_TIMEOUT_MS` | `10000` | Timeout das chamadas à Management API. |
 | `MANAGEMENT_UI_URL` | — | Link "Management UI" no topo (endereço acessível pelo navegador). Sem valor, o botão some. |
 | `READ_ONLY` | `false` | Somente visualização: nada é alterado no broker. |
@@ -70,7 +70,7 @@ O dashboard foi pensado para poder ser apontado para um broker de produção sem
 5. **`READ_ONLY=true`** desliga qualquer escrita (inclusive os producers/consumers simulados).
 6. Exchanges do sistema (`amq.*` e a default) nunca são apagadas. A DLX não é configurada em filas que já
    têm outra policy (o RabbitMQ aplica uma policy por fila, e a do app substituiria a existente).
-7. Escritas na API exigem o header `X-Requested-With: rabbitmq-playground` (proteção CSRF). O dashboard não
+7. Escritas na API exigem o header `X-Requested-With: rabbitmq-flow` (proteção CSRF). O dashboard não
    pode ser embutido em outro site (proteção contra clickjacking).
 
 > "Espiar" mensagens usa get + requeue: as mensagens voltam para a fila marcadas como `redelivered`. Por isso segue as mesmas regras de alteração.
