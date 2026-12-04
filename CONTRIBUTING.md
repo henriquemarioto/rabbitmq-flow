@@ -15,6 +15,8 @@ Antes de abrir o PR:
 
 ```bash
 npm run lint && npm run typecheck && npm test
+# mudanças na interface: também os testes de ponta a ponta (precisa do RabbitMQ local)
+npm run build && npm run e2e
 ```
 
 ## Arquitetura e convenções

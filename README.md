@@ -125,6 +125,9 @@ npm run dev                   # http://localhost:3000
 | `npm test`          | Testes unitários (Vitest)                  |
 | `npm run typecheck` | Checagem de tipos (TypeScript strict)      |
 | `npm run lint`      | ESLint (regras do Next + TypeScript)       |
+| `npm run e2e`       | Testes de interface (Playwright), após o build |
+
+Os testes de interface (`e2e/`) sobem o dashboard numa porta própria (3210) contra o RabbitMQ local, dentro de um vhost temporário `flow-e2e` que é criado e apagado a cada execução — nada fora dele é tocado. Na primeira vez, instale o navegador com `npx playwright install chromium`. Para outro broker: `E2E_RABBITMQ_URL`, `E2E_RABBITMQ_MGMT_URL`, `E2E_RABBITMQ_USER`, `E2E_RABBITMQ_PASS`.
 
 ## Como usar
 

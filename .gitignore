@@ -10,3 +10,8 @@ coverage
 .env
 .env.*
 !.env.example
+
+# Testes de interface
+/.e2e-data
+/test-results
+/playwright-report

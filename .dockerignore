@@ -9,3 +9,8 @@ coverage
 .env.*
 !.env.example
 docker-compose*.yml
+e2e
+playwright.config.ts
+.e2e-data
+test-results
+playwright-report
