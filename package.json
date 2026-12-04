@@ -2,7 +2,7 @@
   "name": "rabbitmq-flow",
   "version": "2.0.0",
   "private": true,
-  "description": "Dashboard visual para RabbitMQ: topologia, mensagens em tempo real e simula\u00e7\u00e3o de producers/consumers",
+  "description": "Visual RabbitMQ dashboard: live topology, real-time messages and simulated producers/consumers",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "media": "node scripts/capture-media.mts"
   },
   "dependencies": {
     "@xyflow/react": "^13.0.3",

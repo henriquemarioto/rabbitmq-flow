@@ -1,6 +1,7 @@
-## O que muda
+## What changes
 
-## Como testar
+## How to test
 
 - [ ] `npm run lint && npm run typecheck && npm test`
-- [ ] Se a mudança altera o broker: respeita `AccessGuard` (READ_ONLY, recursos externos, PROTECTED_RESOURCES) e tem teste
+- [ ] UI changes: `npm run build && npm run e2e`, and new text added to both `src/i18n/en.ts` and `src/i18n/pt.ts`
+- [ ] If the change touches the broker: it goes through the `AccessGuard` (READ_ONLY, external resources, PROTECTED_RESOURCES, viewer) and has tests

@@ -1,21 +1,21 @@
 ---
 name: Bug
-about: Algo não funciona como esperado
+about: Something does not work as expected
 labels: bug
 ---
 
-**O que aconteceu**
+**What happened**
 
-**O que era esperado**
+**What was expected**
 
-**Como reproduzir**
+**How to reproduce**
 1.
 2.
 
-**Ambiente**
-- Versão do dashboard (tag/commit):
-- Versão do RabbitMQ:
-- Broker: local / CloudAMQP / Amazon MQ / outro:
-- Variáveis de proteção (`READ_ONLY`, `ALLOW_UNMANAGED_WRITES`, `PROTECTED_RESOURCES`):
+**Environment**
+- Dashboard version (tag/commit):
+- RabbitMQ version:
+- Broker: local / CloudAMQP / Amazon MQ / other:
+- Protection settings (`READ_ONLY`, `ALLOW_UNMANAGED_WRITES`, `PROTECTED_RESOURCES`):
 
-> Não cole credenciais, URLs com senha nem conteúdo de mensagens sensíveis.
+> Do not paste credentials, URLs with passwords or sensitive message contents.
