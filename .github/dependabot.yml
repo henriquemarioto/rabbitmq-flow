@@ -7,6 +7,15 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Os tipos acompanham o Node que roda o app (22 LTS, ver Dockerfile e engines).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # TypeScript 7 e ESLint 10 ainda não são suportados pelo eslint-config-next e seus plugins.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -15,3 +24,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Só versões LTS (pares) do Node na imagem; a troca de major é feita à mão.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
