@@ -21,6 +21,17 @@ npm run build && npm run e2e
 
 If your change affects how the dashboard looks, regenerate the README images with `npm run media` (needs ffmpeg).
 
+## Commits and pull requests
+
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+  `type(optional-scope): description`, e.g. `feat(topology): add export`, `fix(api): validate queue name`,
+  `docs: update README`, `chore(deps): bump amqplib`. Common types: `feat`, `fix`, `docs`, `refactor`, `test`,
+  `ci`, `build`, `chore`, `perf`, `style`. Mark breaking changes with `!` (`feat!: ...`) or a
+  `BREAKING CHANGE:` footer.
+- Nothing is pushed directly to `main`. Work on a branch named after the change type (`feat/...`, `fix/...`,
+  `docs/...`) and open a pull request to `main`. The PR title also follows Conventional Commits.
+- A maintainer reviews and merges the PR on GitHub.
+
 ## Architecture and conventions
 
 - Clean Architecture (see the **Architecture** section of the README): `domain` depends on nothing; `application`
