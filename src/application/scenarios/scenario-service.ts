@@ -3,30 +3,39 @@ import { msg } from '@/i18n';
 import type { ScenarioSummary } from '@/shared/contracts';
 import type { BrokerReset } from '../broker/broker-reset';
 import type { Scenario } from './catalog';
-import { ScenarioBuilder, type ScenarioServices } from './scenario-builder';
+import { ScenarioBuilder } from './scenario-builder';
+import { ScenarioInstaller, type InstalledScenario, type ResourceLookup, type ScenarioServices } from './scenario-installer';
 
 export class ScenarioService {
-  private readonly builder: ScenarioBuilder;
+  private readonly installer: ScenarioInstaller;
 
   constructor(
     private readonly scenarios: readonly Scenario[],
     private readonly services: ScenarioServices,
     private readonly brokerReset: BrokerReset,
+    exists: ResourceLookup,
   ) {
-    this.builder = new ScenarioBuilder(services);
+    this.installer = new ScenarioInstaller(services, exists);
   }
 
   list(): ScenarioSummary[] {
     return this.scenarios.map(({ key, title, description }) => ({ key, title, description }));
   }
 
-  /** Limpa o que o app criou e monta o cenário; por padrão já inicia consumers e producers. */
-  async load(key: string, { start = true } = {}): Promise<void> {
+  /**
+   * Adiciona o cenário ao que já existe, sem apagar nada: os nomes ganham um número no fim
+   * (`orders-1`, `orders-2`…) e os nós vão para baixo do canvas. Por padrão já inicia
+   * os consumers e producers criados por ele (os demais ficam como estão).
+   */
+  async load(key: string, { start = true } = {}): Promise<InstalledScenario> {
     const scenario = this.scenarios.find((s) => s.key === key);
     if (!scenario) throw AppError.notFound(msg('scenario.notFound'));
-    await this.reset();
-    await scenario.build(this.builder);
-    if (start) await this.startAll();
+    this.brokerReset.assertAllowed();
+    const builder = new ScenarioBuilder();
+    scenario.build(builder);
+    const installed = await this.installer.install(builder.steps);
+    if (start) await this.start(installed);
+    return installed;
   }
 
   /**
@@ -44,9 +53,9 @@ export class ScenarioService {
     await this.brokerReset.execute();
   }
 
-  private async startAll(): Promise<void> {
+  private async start({ producers: producerIds, consumers: consumerIds }: InstalledScenario): Promise<void> {
     const { producers, consumers } = this.services;
-    for (const c of consumers.list()) await consumers.start(c.id).catch(() => undefined);
-    for (const p of producers.list()) producers.start(p.id);
+    for (const id of consumerIds) await consumers.start(id).catch(() => undefined);
+    for (const id of producerIds) producers.start(id);
   }
 }

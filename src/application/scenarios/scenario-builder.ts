@@ -1,53 +1,47 @@
 import type { BindingSpec, ExchangeSpec, QueueSpec } from '@/domain/broker';
-import { gridPosition, type NodeKind } from '@/domain/layout';
+import type { NodeKind } from '@/domain/layout';
 import type { ConsumerSettings, ProducerSettings } from '@/domain/simulation';
-import type { BindingService } from '../broker/binding-service';
-import type { ExchangeService } from '../broker/exchange-service';
-import { defaultQueueSpec, type QueueService } from '../broker/queue-service';
-import type { LayoutService } from '../layout/layout-service';
-import type { ConsumerService } from '../simulation/consumer-service';
-import type { ProducerService } from '../simulation/producer-service';
 
+export type ExchangeInput = Pick<ExchangeSpec, 'name' | 'type'> & Partial<ExchangeSpec>;
+export type QueueInput = { name: string } & Partial<Omit<QueueSpec, 'deadLetter'>> & { deadLetterExchange?: string };
+export type BindingInput = Pick<BindingSpec, 'source' | 'destination'> & Partial<BindingSpec>;
 
-export interface ScenarioServices {
-  exchanges: ExchangeService;
-  queues: QueueService;
-  bindings: BindingService;
-  producers: ProducerService;
-  consumers: ConsumerService;
-  layout: LayoutService;
-}
+/** Um passo do cenário. `row` é a linha da grade relativa ao topo do cenário. */
+export type ScenarioStep =
+  | { kind: 'exchange'; input: ExchangeInput; row: number; column: NodeKind }
+  | { kind: 'queue'; input: QueueInput; row: number; column: NodeKind }
+  | { kind: 'binding'; input: BindingInput }
+  | { kind: 'producer'; input: Partial<ProducerSettings>; row: number }
+  | { kind: 'consumer'; input: Partial<ConsumerSettings>; row: number };
 
-type ExchangeInput = Pick<ExchangeSpec, 'name' | 'type'> & Partial<ExchangeSpec>;
-type QueueInput = { name: string } & Partial<Omit<QueueSpec, 'deadLetter'>> & { deadLetterExchange?: string };
-type BindingInput = Pick<BindingSpec, 'source' | 'destination'> & Partial<BindingSpec>;
-
-/** DSL enxuta para montar cenários: cria o recurso e já o posiciona no canvas (coluna × linha). */
+/**
+ * DSL enxuta para descrever cenários: só registra os passos (recurso + posição na grade).
+ * Quem aplica é o `ScenarioInstaller`, que numera os nomes e posiciona abaixo do que já existe.
+ */
 export class ScenarioBuilder {
-  constructor(private readonly services: ScenarioServices) {}
+  private readonly recorded: ScenarioStep[] = [];
 
-  async exchange(input: ExchangeInput, row: number, column: NodeKind = 'exchange'): Promise<void> {
-    await this.services.exchanges.create({ durable: true, autoDelete: false, internal: false, alternateExchange: null, ...input });
-    this.services.layout.place('exchange', input.name, gridPosition(column, row));
+  get steps(): readonly ScenarioStep[] {
+    return this.recorded;
   }
 
-  async queue({ deadLetterExchange, ...input }: QueueInput, row: number, column: NodeKind = 'queue'): Promise<void> {
-    const deadLetter = deadLetterExchange ? { exchange: deadLetterExchange, routingKey: null } : null;
-    await this.services.queues.create(defaultQueueSpec(input.name, { ...input, deadLetter }));
-    this.services.layout.place('queue', input.name, gridPosition(column, row));
+  exchange(input: ExchangeInput, row: number, column: NodeKind = 'exchange'): void {
+    this.recorded.push({ kind: 'exchange', input, row, column });
   }
 
-  async bind(input: BindingInput): Promise<void> {
-    await this.services.bindings.create({ destinationType: 'queue', routingKey: '', arguments: {}, ...input });
+  queue(input: QueueInput, row: number, column: NodeKind = 'queue'): void {
+    this.recorded.push({ kind: 'queue', input, row, column });
+  }
+
+  bind(input: BindingInput): void {
+    this.recorded.push({ kind: 'binding', input });
   }
 
   producer(input: Partial<ProducerSettings>, row: number): void {
-    const producer = this.services.producers.create(input);
-    this.services.layout.place('producer', producer.id, gridPosition('producer', row));
+    this.recorded.push({ kind: 'producer', input, row });
   }
 
   consumer(input: Partial<ConsumerSettings>, row: number): void {
-    const consumer = this.services.consumers.create(input);
-    this.services.layout.place('consumer', consumer.id, gridPosition('consumer', row));
+    this.recorded.push({ kind: 'consumer', input, row });
   }
 }

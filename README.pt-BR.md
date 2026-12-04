@@ -85,7 +85,7 @@ O dashboard foi pensado para poder ser apontado para um broker de produção sem
 2. **`PROTECTED_RESOURCES`** bloqueia nomes específicos mesmo com `ALLOW_UNMANAGED_WRITES=true`.
 3. **Confirmação digitando o nome** para apagar ou esvaziar filas/exchanges. O servidor também exige a confirmação
    (`?confirm=<nome>`), então uma chamada acidental à API não apaga nada.
-4. **"Limpar" e cenários prontos só removem o que o app criou.** Recursos externos nunca são tocados.
+4. **"Limpar" só remove o que o app criou.** Recursos externos nunca são tocados, e cenários prontos nunca apagam nada.
 5. **`READ_ONLY=true`** desliga qualquer escrita (inclusive os producers/consumers simulados).
 6. Exchanges do sistema (`amq.*` e a default) nunca são apagadas. A DLX não é configurada em filas que já
    têm outra policy (o RabbitMQ aplica uma policy por fila, e a do app substituiria a existente).
@@ -164,7 +164,7 @@ Os testes de interface (`e2e/`) sobem o dashboard numa porta própria (3210) con
 - **Exportar / importar**: `Exportar` baixa a topologia visível (respeita a busca e o "só criados aqui") como JSON versionado, com producers, consumers e posições; `Importar` recria esse arquivo em outro vhost ou broker. A importação só cria recursos novos: se qualquer nome já existir, for protegido ou depender de um recurso externo somente leitura, nada é criado. Producers e consumers importados chegam parados. API: `GET /api/topology/export?filter=&scope=all|managed` e `POST /api/topology/import`.
 - **Filtrar**: a busca no topo do canvas aceita trechos de nome ou globs (`orders.*, *.dlq`) e mostra também as conexões diretas do que casar; *Só criados aqui* esconde os recursos externos.
 - **Idioma**: inglês por padrão; o seletor EN/PT no topo troca a interface inteira (a escolha fica num cookie).
-- **Cenários prontos** na barra lateral: Work Queue, Pub/Sub (fanout), Topic, Headers, Dead Letter Queue e Retry com TTL + DLX. Carregar um cenário remove apenas o que o dashboard criou antes.
+- **Cenários prontos** na barra lateral: Work Queue, Pub/Sub (fanout), Topic, Headers, Dead Letter Queue e Retry com TTL + DLX. Os cenários são somados ao que já existe: cada um vai para baixo do canvas atual e ganha um número no fim dos nomes (`orders-1`, `orders-2`…), então dá para combinar vários ou carregar o mesmo duas vezes. Use "Limpar o que criei" para recomeçar.
 
 ### Producers e consumers simulados
 

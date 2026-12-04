@@ -85,7 +85,7 @@ The dashboard is designed to be pointed at a production broker without risk of d
 2. **`PROTECTED_RESOURCES`** blocks specific names even with `ALLOW_UNMANAGED_WRITES=true`.
 3. **Typed confirmation** to delete or purge queues/exchanges. The server requires it too (`?confirm=<name>`),
    so an accidental API call deletes nothing.
-4. **"Clear" and ready-made scenarios only remove what the app created.** External resources are never touched.
+4. **"Clear" only removes what the app created.** External resources are never touched, and ready-made scenarios never delete anything.
 5. **`READ_ONLY=true`** turns off every write (including the simulated producers/consumers).
 6. System exchanges (`amq.*` and the default one) are never deleted. The DLX is not set on queues that already
    have another policy (RabbitMQ applies one policy per queue, and the app's would replace the existing one).
@@ -164,7 +164,7 @@ The browser tests (`e2e/`) start the dashboard on its own port (3210) against th
 - **Export / import**: `Export` downloads the visible topology (it respects the search and "only created here") as versioned JSON, with producers, consumers and positions; `Import` recreates that file in another vhost or broker. Import only creates new resources: if any name already exists, is protected or depends on a read-only external resource, nothing is created. Imported producers and consumers arrive stopped. API: `GET /api/topology/export?filter=&scope=all|managed` and `POST /api/topology/import`.
 - **Filter**: the search at the top of the canvas takes name fragments or globs (`orders.*, *.dlq`) and also shows the direct connections of what matches; *Only created here* hides external resources.
 - **Language**: English by default; the EN/PT switch in the top bar changes the whole interface (the choice is kept in a cookie).
-- **Ready-made scenarios** in the sidebar: Work Queue, Pub/Sub (fanout), Topic, Headers, Dead Letter Queue and Retry with TTL + DLX. Loading a scenario only removes what the dashboard created before.
+- **Ready-made scenarios** in the sidebar: Work Queue, Pub/Sub (fanout), Topic, Headers, Dead Letter Queue and Retry with TTL + DLX. Scenarios are added to what is already there: each one goes below the current canvas and gets a number at the end of its names (`orders-1`, `orders-2`…), so you can combine several or load the same one twice. Use "Clear what I created" to start over.
 
 ### Simulated producers and consumers
 

@@ -115,7 +115,7 @@ function createContainer(): Container {
     vhost: config.management.vhost,
     now: () => systemClock.now(),
   });
-  const scenarios = new ScenarioService(SCENARIOS, { exchanges, queues, bindings, producers, consumers, layout }, new BrokerReset(admin, guard));
+  const scenarios = new ScenarioService(SCENARIOS, { exchanges, queues, bindings, producers, consumers, layout }, new BrokerReset(admin, guard), async (kind, name) => guard.isManaged(kind, name) || (await admin.exists(kind, name)));
   const lifecycle = new ApplicationLifecycle({ bus, guard, events, producers, consumers });
 
   const flushState = () => store.flush();

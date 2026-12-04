@@ -15,6 +15,12 @@ export async function loadScenario(request: APIRequestContext, key: string): Pro
   expect(response.ok(), await response.text()).toBe(true);
 }
 
+/** Apaga tudo o que o dashboard criou (cenários são aditivos, então os testes partem do zero). */
+export async function resetAll(request: APIRequestContext): Promise<void> {
+  const response = await request.post('/api/reset', { headers: { 'X-Requested-With': 'rabbitmq-flow' } });
+  expect(response.ok(), await response.text()).toBe(true);
+}
+
 export async function selectNode(page: Page, id: string): Promise<void> {
   // Clica no nome do recurso (o corpo do card tem botões próprios).
   const name = id.slice(id.indexOf(':') + 1);
