@@ -4,7 +4,7 @@
 
 Dashboard interativo para **visualizar e gerenciar** um RabbitMQ — local ou de produção — e para demonstrar seus conceitos: crie **exchanges, filas, bindings, producers, consumers, DLX/DLQ** arrastando e conectando blocos num canvas, e veja as mensagens fluindo em tempo real.
 
-![stack](https://img.shields.io/badge/stack-Next.js%2016%20%2B%20TypeScript%20%2B%20RabbitMQ-ff7a1a) ![design](https://img.shields.io/badge/design-neobrutalism-ffd23f) ![license](https://img.shields.io/badge/license-MIT-blue)
+![stack](https://img.shields.io/badge/stack-Next.js%2016%20%2B%20TypeScript%20%2B%20RabbitMQ-ff7a1a) ![license](https://img.shields.io/badge/license-MIT-blue)
 
 ![Carregando um cenário com DLQ, vendo as mensagens fluírem e movendo as mensagens mortas de volta](docs/images/demo.gif)
 
@@ -35,6 +35,8 @@ Para atualizar: `git pull && docker compose up -d --build`.
 | ![Canvas](docs/images/canvas.png) | ![Inspector](docs/images/inspector.png) |
 | **Mover mensagens da DLQ de volta** | **Busca por nome ou glob** |
 | ![Mover mensagens](docs/images/move-messages.png) | ![Filtro](docs/images/filter.png) |
+| **Alertas, a um clique de cada fila** | **Interface em português (seletor EN/PT)** |
+| ![Alertas](docs/images/alerts.png) | ![Português](docs/images/canvas-pt.png) |
 
 ## Usando com um RabbitMQ existente
 
@@ -210,7 +212,7 @@ src/
 │   ├── hooks/           Polling, sincronização do grafo, feed de eventos
 │   └── components/      Canvas, nós, inspector, sidebar, log, diálogos
 ├── i18n/              Dicionários en/pt e tradução de mensagens (`{ key, params }`)
-└── ui/                Design system neobrutalista (Button, Badge, Field, Modal, Toast…)
+└── ui/                Componentes de interface reutilizáveis (Button, Badge, Field, Modal, Toast…); tokens em src/app/globals.css
 ```
 
 Fora de `src/`: `e2e/` (testes Playwright) e `scripts/capture-media.mts` (imagens do README).
@@ -229,10 +231,6 @@ Detalhes do RabbitMQ:
 - As taxas (msg/s) são calculadas no servidor a partir dos contadores da Management API com relógio monotônico (em WSL/VMs o relógio do host pode oscilar e zerar as taxas do RabbitMQ).
 - Contagens de mensagens vêm em tempo real via AMQP (`checkQueue`) e do próprio consumer (inflight), já que a Management API só atualiza a cada poucos segundos.
 - Producers, consumers, posições dos nós e o registro de recursos criados pelo app ficam em `data/state.json` (volume `app-data` no Docker), gravado de forma atômica.
-
-## Design system
-
-Interface em **neobrutalismo**: bordas pretas de 3px, sombras sólidas deslocadas (sem blur), cores chapadas (laranja, amarelo, ciano, verde), tipografia Space Grotesk/Space Mono e micro-interações de "levantar/pressionar". Os tokens ficam em `src/app/globals.css` e os componentes reutilizáveis em `src/ui`.
 
 ## Contribuindo
 

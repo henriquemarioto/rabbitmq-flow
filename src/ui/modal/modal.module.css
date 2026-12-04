@@ -11,6 +11,8 @@
 }
 
 .modal {
+  /* Pode ser renderizado dentro de áreas com nowrap (ex.: barra do topo): o texto sempre quebra linha. */
+  white-space: normal;
   width: min(480px, 100%);
   max-height: 90vh;
   display: flex;

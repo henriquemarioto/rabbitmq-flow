@@ -4,7 +4,7 @@
 
 An interactive dashboard to **visualize and manage** RabbitMQ, local or in production, and to demonstrate how it works. Build **exchanges, queues, bindings, producers, consumers and DLX/DLQ** by dragging and connecting blocks on a canvas, then watch messages flow in real time.
 
-![stack](https://img.shields.io/badge/stack-Next.js%2016%20%2B%20TypeScript%20%2B%20RabbitMQ-ff7a1a) ![design](https://img.shields.io/badge/design-neobrutalism-ffd23f) ![license](https://img.shields.io/badge/license-MIT-blue)
+![stack](https://img.shields.io/badge/stack-Next.js%2016%20%2B%20TypeScript%20%2B%20RabbitMQ-ff7a1a) ![license](https://img.shields.io/badge/license-MIT-blue)
 
 ![Loading a dead-letter scenario, watching messages flow and moving the dead letters back](docs/images/demo.gif)
 
@@ -35,6 +35,8 @@ To update: `git pull && docker compose up -d --build`.
 | ![Canvas](docs/images/canvas.png) | ![Inspector](docs/images/inspector.png) |
 | **Moving dead letters back** | **Search by name or glob** |
 | ![Move messages](docs/images/move-messages.png) | ![Filter](docs/images/filter.png) |
+| **Alerts, one click away from each queue** | **Interface in Portuguese (EN/PT switch)** |
+| ![Alerts](docs/images/alerts.png) | ![Portuguese](docs/images/canvas-pt.png) |
 
 ## Using an existing RabbitMQ
 
@@ -210,7 +212,7 @@ src/
 │   ├── hooks/           Polling, graph sync, event feed, view filter
 │   └── components/      Canvas, nodes, inspector, sidebar, top bar, log, dialogs
 ├── i18n/              en/pt dictionaries and message translation (`{ key, params }`)
-└── ui/                Neobrutalist design system (Button, Badge, Field, Modal, Toast…)
+└── ui/                Reusable UI components (Button, Badge, Field, Modal, Toast…); tokens in src/app/globals.css
 ```
 
 Outside `src/`: `e2e/` (Playwright tests) and `scripts/capture-media.mts` (README images).
@@ -230,10 +232,6 @@ RabbitMQ details:
 - Rates (msg/s) are computed on the server from Management API counters with a monotonic clock (on WSL/VMs the host clock can drift and zero out RabbitMQ's own rates).
 - Message counts come in real time over AMQP (`checkQueue`) and from the consumer itself (inflight), since the Management API only refreshes every few seconds.
 - Producers, consumers, node positions and the registry of resources created by the app live in `data/state.json` (the `app-data` volume in Docker), written atomically.
-
-## Design system
-
-**Neobrutalist** interface: 3px black borders, solid offset shadows (no blur), flat colors (orange, yellow, cyan, green), Space Grotesk/Space Mono typography and "lift/press" micro-interactions. Tokens live in `src/app/globals.css` and reusable components in `src/ui`.
 
 ## Contributing
 

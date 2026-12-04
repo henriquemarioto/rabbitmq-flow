@@ -131,6 +131,9 @@ async function screenshots(browser: Browser): Promise<void> {
   await sleep(400);
   await shot(page, 'move-messages');
   await page.keyboard.press('Escape');
+  // Fecha o painel de detalhes (clique no fundo do canvas) para os alertas aparecerem sobre o canvas inteiro.
+  await page.locator('.react-flow__pane').click({ position: { x: 300, y: 500 } });
+  await sleep(400);
 
   await page.getByRole('button', { name: /alert/ }).first().click();
   await sleep(400);

@@ -26,6 +26,22 @@ export function HelpContent() {
       </li>
       <li>{t('help.scenarios')}</li>
       <li>{t('help.external')}</li>
+      <li>
+        <b>{t('help.filterLabel')}</b> {t('help.filter')}
+      </li>
+      <li>
+        <b>{t('help.alertsLabel')}</b> {t('help.alerts')}
+      </li>
+      <li>
+        <b>{t('help.moveLabel')}</b> {t('help.move')}
+      </li>
+      <li>
+        <b>{t('help.appsLabel')}</b> {t('help.apps')}
+      </li>
+      <li>
+        <b>{t('help.transferLabel')}</b> {t('help.transfer')}
+      </li>
+      <li>{t('help.profiles')}</li>
     </ol>
   );
 }

@@ -3,7 +3,6 @@
   align-items: center;
   gap: 18px;
   height: 100%;
-  white-space: nowrap;
   padding: 0 18px;
   border-bottom: var(--border);
   background: var(--orange);
@@ -17,6 +16,7 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand b {
@@ -40,6 +40,7 @@
 }
 
 .stat {
+  white-space: nowrap;
   padding: 3px 9px;
   border: var(--border-thin);
   border-radius: var(--radius-sm);
@@ -56,6 +57,7 @@
 
 .right {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: 10px;
   margin-left: auto;
