@@ -58,7 +58,7 @@ function Workspace() {
   const notify = useToast();
   const { f } = useI18n();
   const access = useMemo(() => buildAccess(topology, f), [topology, f]);
-  const { fitView, getNode } = useReactFlow<PlaygroundNode, FlowEdge>();
+  const { fitView, getNode, getNodes } = useReactFlow<PlaygroundNode, FlowEdge>();
 
   // ------------------------------------------------------------------ comandos
   const run = useCommandRunner(graph.refresh);
@@ -72,7 +72,8 @@ function Workspace() {
   const createNode = useCreationCommand(deps);
   const connect = useConnectionCommand(deps);
   const importTopology = useImportCommand(deps);
-  const { busy, loadScenario, resetAll } = useScenarioCommands({ ...deps, clearGraph: graph.clear, fitView: fit });
+  const snapshotLayout = useCallback(() => Object.fromEntries(getNodes().map((n) => [n.id, n.position])), [getNodes]);
+  const { busy, loadScenario, resetAll } = useScenarioCommands({ ...deps, clearGraph: graph.clear, fitView: fit, snapshotLayout });
 
   // ------------------------------------------------------------------ dados auxiliares
   const scenarios = useScenarios();

@@ -5,8 +5,11 @@ export interface Scenario {
   key: string;
   title: Message;
   description: Message;
-  /** Monta o cenário. Posições são linhas da grade (ver `ROW_HEIGHT` em domain/layout/grid). */
-  build(builder: ScenarioBuilder): Promise<void>;
+  /**
+   * Descreve o cenário com nomes genéricos (o instalador acrescenta o número da instância).
+   * Posições são linhas da grade relativas ao topo do cenário (ver `ROW_HEIGHT` em domain/layout/grid).
+   */
+  build(builder: ScenarioBuilder): void;
 }
 
 /** Cenários prontos que demonstram padrões clássicos do RabbitMQ. */
@@ -15,8 +18,8 @@ export const SCENARIOS: readonly Scenario[] = [
     key: 'work-queue',
     title: msg('scenario.workQueue.title'),
     description: msg('scenario.workQueue.description'),
-    async build(b) {
-      await b.queue({ name: 'tasks' }, 0.5);
+    build(b) {
+      b.queue({ name: 'tasks' }, 0.5);
       b.producer({ name: 'task-generator', target: { type: 'queue', name: 'tasks' }, rate: 3, payload: '{"task": {{n}}}' }, 0.5);
       b.consumer({ name: 'worker-1', queue: 'tasks', processingMs: 800 }, 0);
       b.consumer({ name: 'worker-2', queue: 'tasks', processingMs: 1500 }, 1);
@@ -26,8 +29,8 @@ export const SCENARIOS: readonly Scenario[] = [
     key: 'fanout',
     title: msg('scenario.fanout.title'),
     description: msg('scenario.fanout.description'),
-    async build(b) {
-      await b.exchange({ name: 'notifications', type: 'fanout' }, 1);
+    build(b) {
+      b.exchange({ name: 'notifications', type: 'fanout' }, 1);
       b.producer({ name: 'app', target: { type: 'exchange', name: 'notifications' }, rate: 1, payload: '{"notice": {{n}}}' }, 1);
       const channels = [
         ['email', 0],
@@ -36,8 +39,8 @@ export const SCENARIOS: readonly Scenario[] = [
       ] as const;
       for (const [channel, row] of channels) {
         const queue = `notifications.${channel}`;
-        await b.queue({ name: queue }, row);
-        await b.bind({ source: 'notifications', destination: queue });
+        b.queue({ name: queue }, row);
+        b.bind({ source: 'notifications', destination: queue });
         b.consumer({ name: `${channel}-service`, queue, processingMs: 300 }, row);
       }
     },
@@ -46,8 +49,8 @@ export const SCENARIOS: readonly Scenario[] = [
     key: 'topic',
     title: msg('scenario.topic.title'),
     description: msg('scenario.topic.description'),
-    async build(b) {
-      await b.exchange({ name: 'events', type: 'topic' }, 1);
+    build(b) {
+      b.exchange({ name: 'events', type: 'topic' }, 1);
       b.producer(
         {
           name: 'store',
@@ -64,8 +67,8 @@ export const SCENARIOS: readonly Scenario[] = [
         ['audit', '#', 2],
       ] as const;
       for (const [queue, routingKey, row] of routes) {
-        await b.queue({ name: queue }, row);
-        await b.bind({ source: 'events', destination: queue, routingKey });
+        b.queue({ name: queue }, row);
+        b.bind({ source: 'events', destination: queue, routingKey });
         b.consumer({ name: `${queue}-consumer`, queue, processingMs: 200 }, row);
       }
     },
@@ -74,13 +77,13 @@ export const SCENARIOS: readonly Scenario[] = [
     key: 'dlq',
     title: msg('scenario.dlq.title'),
     description: msg('scenario.dlq.description'),
-    async build(b) {
-      await b.exchange({ name: 'payments', type: 'direct' }, 0);
-      await b.exchange({ name: 'payments.dlx', type: 'fanout' }, 1, 'queue');
-      await b.queue({ name: 'payments', deadLetterExchange: 'payments.dlx' }, 0);
-      await b.queue({ name: 'payments.dlq' }, 1, 'consumer');
-      await b.bind({ source: 'payments', destination: 'payments', routingKey: 'payment' });
-      await b.bind({ source: 'payments.dlx', destination: 'payments.dlq' });
+    build(b) {
+      b.exchange({ name: 'payments', type: 'direct' }, 0);
+      b.exchange({ name: 'payments.dlx', type: 'fanout' }, 1, 'queue');
+      b.queue({ name: 'payments', deadLetterExchange: 'payments.dlx' }, 0);
+      b.queue({ name: 'payments.dlq' }, 1, 'consumer');
+      b.bind({ source: 'payments', destination: 'payments', routingKey: 'payment' });
+      b.bind({ source: 'payments.dlx', destination: 'payments.dlq' });
       b.producer(
         {
           name: 'checkout',
@@ -98,13 +101,13 @@ export const SCENARIOS: readonly Scenario[] = [
     key: 'retry',
     title: msg('scenario.retry.title'),
     description: msg('scenario.retry.description'),
-    async build(b) {
-      await b.exchange({ name: 'orders', type: 'direct' }, 0);
-      await b.exchange({ name: 'orders.retry', type: 'direct' }, 1);
-      await b.queue({ name: 'orders', deadLetterExchange: 'orders.retry' }, 0);
-      await b.queue({ name: 'orders.wait', messageTtl: 5000, deadLetterExchange: 'orders' }, 1);
-      await b.bind({ source: 'orders', destination: 'orders', routingKey: 'order' });
-      await b.bind({ source: 'orders.retry', destination: 'orders.wait', routingKey: 'order' });
+    build(b) {
+      b.exchange({ name: 'orders', type: 'direct' }, 0);
+      b.exchange({ name: 'orders.retry', type: 'direct' }, 1);
+      b.queue({ name: 'orders', deadLetterExchange: 'orders.retry' }, 0);
+      b.queue({ name: 'orders.wait', messageTtl: 5000, deadLetterExchange: 'orders' }, 1);
+      b.bind({ source: 'orders', destination: 'orders', routingKey: 'order' });
+      b.bind({ source: 'orders.retry', destination: 'orders.wait', routingKey: 'order' });
       b.producer({ name: 'orders-api', target: { type: 'exchange', name: 'orders' }, routingKey: 'order', rate: 1, payload: '{"order": {{n}}}' }, 0);
       b.consumer({ name: 'billing', queue: 'orders', processingMs: 400, failRate: 50, failAction: 'reject' }, 0);
     },
@@ -113,14 +116,14 @@ export const SCENARIOS: readonly Scenario[] = [
     key: 'headers',
     title: msg('scenario.headers.title'),
     description: msg('scenario.headers.description'),
-    async build(b) {
-      await b.exchange({ name: 'reports', type: 'headers' }, 0.5);
+    build(b) {
+      b.exchange({ name: 'reports', type: 'headers' }, 0.5);
       b.producer({ name: 'pdf-generator', target: { type: 'exchange', name: 'reports' }, headers: { format: 'pdf', area: 'finance' }, rate: 1 }, 0);
       b.producer({ name: 'csv-generator', target: { type: 'exchange', name: 'reports' }, headers: { format: 'csv', area: 'sales' }, rate: 1 }, 1);
-      await b.queue({ name: 'reports.pdf' }, 0);
-      await b.queue({ name: 'reports.finance-or-sales' }, 1);
-      await b.bind({ source: 'reports', destination: 'reports.pdf', arguments: { 'x-match': 'all', format: 'pdf' } });
-      await b.bind({
+      b.queue({ name: 'reports.pdf' }, 0);
+      b.queue({ name: 'reports.finance-or-sales' }, 1);
+      b.bind({ source: 'reports', destination: 'reports.pdf', arguments: { 'x-match': 'all', format: 'pdf' } });
+      b.bind({
         source: 'reports',
         destination: 'reports.finance-or-sales',
         arguments: { 'x-match': 'any', area: 'finance', format: 'csv' },

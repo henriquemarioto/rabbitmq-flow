@@ -1,19 +1,31 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { dialog, loadScenario, node, open, selectNode } from './support/dashboard';
+import { dialog, loadScenario, node, open, resetAll, selectNode } from './support/dashboard';
 import { E2E } from './support/env';
 
 test.describe.configure({ mode: 'serial' });
 
-test('loads a scenario from the sidebar and messages flow through it', async ({ page }) => {
+test('adds a scenario from the sidebar and messages flow through it', async ({ page }) => {
+  await resetAll(page.request); // parte do canvas vazio: o cenário ganha o número 1
   await open(page);
   await page.getByRole('button', { name: /Dead Letter Queue/ }).click();
-  await dialog(page).getByRole('button', { name: 'Load scenario' }).click();
 
-  await expect(node(page, 'queue:payments')).toBeVisible();
+  await expect(node(page, 'queue:payments-1')).toBeVisible();
   await expect(page.locator('.react-flow__node-consumer')).toHaveCount(1);
   // O consumer rejeita ~30%: mensagens chegam na DLQ e o alerta aparece.
-  await expect(node(page, 'queue:payments.dlq').getByText('Dead letters waiting')).toBeVisible({ timeout: 30_000 });
+  await expect(node(page, 'queue:payments.dlq-1').getByText('Dead letters waiting')).toBeVisible({ timeout: 30_000 });
+});
+
+test('scenarios are additive: a second copy gets the next number and keeps the first', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /Dead Letter Queue/ }).click();
+  await expect(node(page, 'queue:payments-2')).toBeVisible();
+  await expect(node(page, 'queue:payments-1')).toBeVisible();
+  await expect(page.locator('.react-flow__node-consumer')).toHaveCount(2);
+
+  // Volta ao estado esperado pelos próximos testes (só a instância 1).
+  await resetAll(page.request);
+  await loadScenario(page.request, 'dlq');
 });
 
 test('deleting a queue requires typing its name', async ({ page }) => {
@@ -48,7 +60,7 @@ test('the viewer profile can look but not change anything', async ({ browser }) 
   const page = await context.newPage();
   await open(page);
   await expect(page.getByText(`${E2E.viewer.username} · viewer`)).toBeVisible();
-  await expect(node(page, 'queue:payments')).toBeVisible();
+  await expect(node(page, 'queue:payments-1')).toBeVisible();
   await expect(page.getByRole('button', { name: /Queue\s*Stores messages/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: /Dead Letter Queue/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Import' })).toBeDisabled();
@@ -61,22 +73,22 @@ test('the viewer profile can look but not change anything', async ({ browser }) 
 test('the search filter narrows the canvas', async ({ page }) => {
   await open(page);
   await expect(node(page, `queue:${E2E.externalQueue}`)).toBeVisible();
-  await page.getByPlaceholder(/Filter by name/).fill('*.dlq');
+  await page.getByPlaceholder(/Filter by name/).fill('*.dlq*');
   await expect(node(page, `queue:${E2E.externalQueue}`)).toHaveCount(0);
-  await expect(node(page, 'queue:payments.dlq')).toBeVisible();
+  await expect(node(page, 'queue:payments.dlq-1')).toBeVisible();
   // Vizinhos de um salto continuam (a DLX que alimenta a DLQ).
-  await expect(node(page, 'exchange:payments.dlx')).toBeVisible();
+  await expect(node(page, 'exchange:payments.dlx-1')).toBeVisible();
   await page.getByPlaceholder(/Filter by name/).fill('');
   await expect(node(page, `queue:${E2E.externalQueue}`)).toBeVisible();
 });
 
 test('dead letters can be moved back to their original queue', async ({ page }) => {
   await open(page);
-  await expect(node(page, 'queue:payments.dlq').getByText('Dead letters waiting')).toBeVisible({ timeout: 30_000 });
-  await selectNode(page, 'queue:payments.dlq');
+  await expect(node(page, 'queue:payments.dlq-1').getByText('Dead letters waiting')).toBeVisible({ timeout: 30_000 });
+  await selectNode(page, 'queue:payments.dlq-1');
   await page.getByRole('button', { name: 'Move messages…' }).click();
   await dialog(page).getByRole('button', { name: 'Continue' }).click();
-  await dialog(page).locator('input').fill('payments.dlq');
+  await dialog(page).locator('input').fill('payments.dlq-1');
   await dialog(page).getByRole('button', { name: 'Move messages' }).click();
   await expect(page.getByText(/Moved [1-9]\d*;/)).toBeVisible();
 });
@@ -97,14 +109,14 @@ test('a topology exported from the dashboard can be imported back', async ({ pag
   const exported = await page.request.get('/api/topology/export?scope=managed');
   expect(exported.ok()).toBe(true);
   const snapshot = await exported.json();
-  expect(snapshot.queues.map((q: { name: string }) => q.name).sort()).toEqual(['payments', 'payments.dlq']);
+  expect(snapshot.queues.map((q: { name: string }) => q.name).sort()).toEqual(['payments-1', 'payments.dlq-1']);
   const file = testInfo.outputPath('topology.json');
   await writeFile(file, JSON.stringify(snapshot));
 
   await page.getByRole('button', { name: 'Clear what I created' }).click();
   await dialog(page).locator('input').fill('clear');
   await dialog(page).getByRole('button', { name: 'Clear' }).click();
-  await expect(node(page, 'queue:payments')).toHaveCount(0);
+  await expect(node(page, 'queue:payments-1')).toHaveCount(0);
   await expect(node(page, `queue:${E2E.externalQueue}`)).toBeVisible(); // externos nunca são apagados
 
   const chooser = page.waitForEvent('filechooser');
@@ -112,8 +124,8 @@ test('a topology exported from the dashboard can be imported back', async ({ pag
   await (await chooser).setFiles(file);
   await expect(dialog(page)).toContainText('2 queue(s)');
   await dialog(page).getByRole('button', { name: 'Import' }).click();
-  await expect(node(page, 'queue:payments')).toBeVisible();
-  await expect(node(page, 'queue:payments.dlq')).toBeVisible();
+  await expect(node(page, 'queue:payments-1')).toBeVisible();
+  await expect(node(page, 'queue:payments.dlq-1')).toBeVisible();
 
   // Importar de novo o mesmo arquivo: tudo já existe, nada é criado.
   const again = await page.request.post('/api/topology/import', { data: JSON.parse(await readFile(file, 'utf8')), headers: { 'X-Requested-With': 'rabbitmq-flow' } });
@@ -122,5 +134,7 @@ test('a topology exported from the dashboard can be imported back', async ({ pag
 
 test.beforeAll(async ({ request }) => {
   // Garante o estado de partida mesmo rodando um teste isolado (`-g`): o primeiro teste recarrega pela UI.
+  await resetAll(request);
   await loadScenario(request, 'dlq');
 });
+

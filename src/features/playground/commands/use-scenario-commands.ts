@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import type { Layout } from '@/domain/layout';
 import { useI18n } from '@/i18n/react';
 import { playgroundApi as api } from '../api/playground-api';
 import { useDialogs } from '../components/dialogs/dialog-provider';
@@ -9,10 +10,12 @@ import type { CommandDeps } from './types';
 interface ScenarioCommandDeps extends CommandDeps {
   clearGraph(): void;
   fitView(): void;
+  /** Posições dos nós na tela agora (inclusive os que nunca foram arrastados). */
+  snapshotLayout(): Layout;
 }
 
-/** Carregar cenários prontos e limpar o ambiente (operações destrutivas, com confirmação). */
-export function useScenarioCommands({ run, clearGraph, fitView }: ScenarioCommandDeps) {
+/** Adicionar cenários prontos (sem apagar nada) e limpar o ambiente (destrutivo, com confirmação). */
+export function useScenarioCommands({ run, clearGraph, fitView, snapshotLayout }: ScenarioCommandDeps) {
   const { confirm } = useDialogs();
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
@@ -30,15 +33,17 @@ export function useScenarioCommands({ run, clearGraph, fitView }: ScenarioComman
 
   const loadScenario = useCallback(
     async (key: string, title: string) => {
-      const ok = await confirm({
-        title: t('scenario.loadTitle', { title }),
-        message: t('scenario.loadMessage'),
-        confirmLabel: t('scenario.loadConfirm'),
-        danger: true,
-      });
-      if (ok) await rebuild(() => api.scenarios.load(key), t('toast.scenarioLoaded'));
+      setBusy(true);
+      // O servidor posiciona o cenário abaixo do layout salvo: grava antes onde cada nó está na tela.
+      const add = async () => {
+        await api.saveLayout(snapshotLayout()).catch(() => undefined);
+        return api.scenarios.load(key);
+      };
+      await run(add, t('toast.scenarioAdded', { title }));
+      setBusy(false);
+      setTimeout(fitView, 300);
     },
-    [confirm, rebuild, t],
+    [run, snapshotLayout, fitView, t],
   );
 
   const resetAll = useCallback(async () => {

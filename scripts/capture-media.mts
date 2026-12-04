@@ -110,7 +110,9 @@ const node = (page: Page, id: string) => page.locator(`.react-flow__node[data-id
 const select = (page: Page, id: string) => node(page, id).getByText(id.slice(id.indexOf(':') + 1), { exact: true }).first().click();
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
 
+/** Cenários são aditivos: limpa antes para cada captura mostrar só um (com o número 1). */
 async function loadScenario(key: string): Promise<void> {
+  await fetch(`${BASE}/api/reset`, { method: 'POST', headers: CSRF });
   const response = await fetch(`${BASE}/api/scenarios/${key}`, { method: 'POST', headers: CSRF });
   if (!response.ok) throw new Error(`scenario ${key}: ${response.status}`);
 }
@@ -123,7 +125,7 @@ async function screenshots(browser: Browser): Promise<void> {
   await sleep(6000); // taxas precisam de duas amostras (inclusive a da aplicação conectada)
   await shot(page, 'canvas');
 
-  await select(page, 'queue:payments.dlq');
+  await select(page, 'queue:payments.dlq-1');
   await sleep(500);
   await shot(page, 'inspector');
 
@@ -161,16 +163,14 @@ async function demo(browser: Browser, tmp: string): Promise<void> {
   await fetch(`${BASE}/api/reset`, { method: 'POST', headers: CSRF });
   const page = await newPage(browser, 'en', tmp);
   await page.getByRole('button', { name: /Dead Letter Queue/ }).click();
-  await sleep(700);
-  await page.getByRole('dialog').getByRole('button', { name: 'Load scenario' }).click();
   await sleep(9000);
-  await select(page, 'queue:payments.dlq');
+  await select(page, 'queue:payments.dlq-1');
   await sleep(1500);
   await page.getByRole('button', { name: 'Move messages…' }).click();
   await sleep(1200);
   await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();
   await sleep(600);
-  await page.getByRole('dialog').locator('input').pressSequentially('payments.dlq', { delay: 60 });
+  await page.getByRole('dialog').locator('input').pressSequentially('payments.dlq-1', { delay: 60 });
   await sleep(500);
   await page.getByRole('dialog').getByRole('button', { name: 'Move messages' }).click();
   await sleep(3500);
