@@ -46,6 +46,9 @@ export const en = {
   'connectionFailure.timeout': 'The broker did not answer in time',
   'connectionFailure.unknown': 'The connection failed for an unknown reason',
   'connection.closed': 'The broker connection was closed (another connection was activated or the app is shutting down)',
+  'connection.noneActive': 'No active connection. Choose one on the home screen.',
+  'connection.notFound': 'Connection not found',
+  'connection.activateFailed': 'Could not activate the connection: {reason}',
   'vault.locked': 'Saved connections cannot be read with the current key (CONNECTIONS_ENCRYPTION_KEY changed?). Nothing was overwritten.',
 
   // ---------------------------------------------------------------- log de eventos

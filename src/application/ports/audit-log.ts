@@ -15,6 +15,10 @@ export interface AuditEntry {
   path: string;
   outcome: AuditOutcome;
   status: number;
+  /** Id da conexão ativa no momento da ação (em qual broker aconteceu). */
+  connection?: string;
+  /** Vhost da conexão ativa. */
+  vhost?: string;
 }
 
 export interface AuditLog {

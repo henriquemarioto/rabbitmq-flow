@@ -2,7 +2,8 @@ import { AccessGuard } from '@/application/access/access-guard';
 import { DEFAULT_ACCESS, type AccessSettings, type ResourceKind } from '@/domain/access';
 import type { Topology } from '@/shared/contracts';
 import { InMemoryManagedRegistry } from './in-memory-repository';
-import type { Cancel, EventLog, MessageBus, Scheduler } from '@/application/ports';
+import type { ConnectionSession } from '@/application/connections/connection-session';
+import type { Cancel, EventLog, MessageBus, ResolvedConnection, Scheduler, SessionFactory } from '@/application/ports';
 import type { AppEvent, NewEvent } from '@/domain/events/app-event';
 import type { Randomness } from '@/domain/simulation';
 
@@ -103,5 +104,58 @@ export const topologyDefaults = {
   hidden: { exchanges: 0, queues: 0 },
   session: { user: 'anonymous', role: 'admin' },
   clients: [],
-  settings: { access: DEFAULT_ACCESS, vhost: '/', managementUiUrl: null, maxResources: 300 },
+  settings: {
+    access: DEFAULT_ACCESS,
+    connection: { id: 'env', name: 'Environment (.env)', environment: 'dev', source: 'env', readOnlySource: null },
+    vhost: '/',
+    managementUiUrl: null,
+    maxResources: 300,
+  },
 } satisfies Partial<Topology>;
+
+/**
+ * Sessão de conexão falsa: só o ciclo de vida (`start`/`dispose`/`flush`) e o que for sobrescrito.
+ * Os serviços não existem; testes que os usam devem passá-los em `overrides`.
+ */
+export function fakeSession(id = 'env', vhost = '/', overrides: Partial<ConnectionSession> = {}): ConnectionSession {
+  return {
+    id,
+    vhost,
+    connection: { id, name: id, environment: 'dev', source: id === 'env' ? 'env' : 'vault', readOnlySource: null },
+    start: async () => undefined,
+    dispose: async () => undefined,
+    flush: () => undefined,
+    ...overrides,
+  } as ConnectionSession;
+}
+
+/** Fábrica de sessões que registra a ordem das chamadas (criação, início, descarte). */
+export class FakeSessionFactory implements SessionFactory {
+  readonly calls: string[] = [];
+  readonly created: ResolvedConnection[] = [];
+  /** Faz a próxima criação falhar. */
+  failNext: Error | null = null;
+  /** Atraso do descarte, para testar a serialização. */
+  disposeDelay: Promise<void> = Promise.resolve();
+
+  create(target: ResolvedConnection): ConnectionSession {
+    const label = `${target.profile.id}@${target.vhost}`;
+    if (this.failNext) {
+      const error = this.failNext;
+      this.failNext = null;
+      this.calls.push(`fail ${label}`);
+      throw error;
+    }
+    this.calls.push(`create ${label}`);
+    this.created.push(target);
+    return fakeSession(target.profile.id, target.vhost, {
+      start: async () => void this.calls.push(`start ${label}`),
+      dispose: async () => {
+        this.calls.push(`dispose ${label}`);
+        await this.disposeDelay;
+        this.calls.push(`disposed ${label}`);
+      },
+      flush: () => void this.calls.push(`flush ${label}`),
+    });
+  }
+}

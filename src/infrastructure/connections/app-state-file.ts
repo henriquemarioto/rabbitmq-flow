@@ -1,22 +1,8 @@
 import fs from 'node:fs';
 import { z } from 'zod';
+import type { ActiveTarget, AppState, AppStateRepository } from '@/application/ports';
 import { CONNECTION_ID_PATTERN } from '@/domain/connections';
 import { writeFileAtomic } from '../persistence/atomic-write';
-
-export interface ActiveTarget {
-  id: string;
-  vhost: string;
-}
-
-/** Estado global do app (sem segredos): conexão ativa e uso recente de cada conexão. */
-export interface AppState {
-  version: 1;
-  active: ActiveTarget | null;
-  /** Id da conexão → último uso (ISO 8601). */
-  lastUsed: Record<string, string>;
-  /** Id da conexão → último vhost aberto. */
-  lastVhost: Record<string, string>;
-}
 
 const emptyState = (): AppState => ({ version: 1, active: null, lastUsed: {}, lastVhost: {} });
 
@@ -30,7 +16,7 @@ const schema = z.object({
 });
 
 /** `DATA_DIR/app-state.json`, gravado de forma síncrona e atômica. */
-export class AppStateFile {
+export class AppStateFile implements AppStateRepository {
   private state: AppState | null = null;
   private present: boolean | null = null;
 

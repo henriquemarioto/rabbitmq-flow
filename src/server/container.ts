@@ -1,137 +1,62 @@
 import 'server-only';
 import path from 'node:path';
-import { AccessGuard } from '@/application/access/access-guard';
-import { BindingService } from '@/application/broker/binding-service';
-import { BrokerReset } from '@/application/broker/broker-reset';
-import { ExchangeService } from '@/application/broker/exchange-service';
-import { MessageMover } from '@/application/broker/message-mover';
-import { QueueService } from '@/application/broker/queue-service';
-import { LayoutService } from '@/application/layout/layout-service';
-import { ApplicationLifecycle } from '@/application/lifecycle';
-import type { AuditLog, BrokerAdmin, EventLog, MessageBus } from '@/application/ports';
-import { SCENARIOS } from '@/application/scenarios/catalog';
-import { ScenarioService } from '@/application/scenarios/scenario-service';
-import { ConsumerService } from '@/application/simulation/consumer-service';
-import { MessagePublisher } from '@/application/simulation/message-publisher';
-import { ProducerService } from '@/application/simulation/producer-service';
-import { GetTopology } from '@/application/topology/get-topology';
-import { TopologyTransfer } from '@/application/topology/topology-transfer';
-import { loadConfig, type AppConfig } from '@/infrastructure/config/env';
-import { InMemoryEventLog } from '@/infrastructure/events/in-memory-event-log';
-import { JsonStateFile } from '@/infrastructure/persistence/json-state-file';
-import { StateStore } from '@/infrastructure/persistence/state-store';
-import { AmqpMessageBus } from '@/infrastructure/rabbitmq/amqp-message-bus';
-import { CounterRateTracker } from '@/infrastructure/rabbitmq/counter-rate-tracker';
-import { ManagementBrokerAdmin } from '@/infrastructure/rabbitmq/management-broker-admin';
-import { ManagementClient } from '@/infrastructure/rabbitmq/management-client';
-import { NodeScheduler } from '@/infrastructure/system/node-scheduler';
-import { mathRandomness, shortIdGenerator, systemClock } from '@/infrastructure/system/system';
+import { ActiveConnectionManager } from '@/application/connections/active-connection-manager';
+import { StaticConnectionResolver } from '@/application/connections/static-connection-resolver';
+import type { AppStateRepository, AuditLog, ConnectionResolver } from '@/application/ports';
 import { JsonAuditLog } from '@/infrastructure/audit/json-audit-log';
+import { loadConfig, type AppConfig } from '@/infrastructure/config/env';
+import { AppStateFile } from '@/infrastructure/connections/app-state-file';
+import { migrateLegacyState } from '@/infrastructure/persistence/state-migration';
+import { systemClock } from '@/infrastructure/system/system';
+import { createSessionFactory } from './session-factory';
 
+/**
+ * Serviços globais do processo. Tudo o que depende do broker vive na sessão da conexão ativa
+ * (`active.current()`), recriada a cada ativação (ADR-0012).
+ */
 export interface Container {
   config: AppConfig;
-  guard: AccessGuard;
-  /** Grava o estado pendente e fecha a conexão AMQP. */
-  shutdown(): Promise<void>;
-  flushState(): void;
-  admin: BrokerAdmin;
-  bus: MessageBus;
   audit: AuditLog;
-  events: EventLog;
-  exchanges: ExchangeService;
-  queues: QueueService;
-  mover: MessageMover;
-  bindings: BindingService;
-  publisher: MessagePublisher;
-  producers: ProducerService;
-  consumers: ConsumerService;
-  layout: LayoutService;
-  topology: GetTopology;
-  transfer: TopologyTransfer;
-  scenarios: ScenarioService;
-  lifecycle: ApplicationLifecycle;
+  appState: AppStateRepository;
+  active: ActiveConnectionManager;
+  resolver: ConnectionResolver;
+  /** Restauração da conexão ativa no boot; as rotas aguardam antes de procurar a sessão. */
+  ready: Promise<void>;
+  /** Descarta a sessão ativa (grava o estado, fecha o AMQP) e aguarda a auditoria pendente. */
+  shutdown(): Promise<void>;
+  /** Grava o estado pendente da sessão ativa (síncrono). */
+  flushState(): void;
 }
 
 /** Composition root: o único lugar que conhece as implementações concretas. */
 function createContainer(): Container {
   const config = loadConfig();
-  const scheduler = new NodeScheduler();
-  const events = new InMemoryEventLog();
-  const store = new StateStore(new JsonStateFile(path.join(config.dataDir, 'state.json')));
+  // Antes de qualquer sessão abrir o arquivo novo: o `state.json` antigo é da conexão do `.env`.
+  if (config.envConnection) migrateLegacyState(config.dataDir, config.envConnection.profile.vhost);
 
-  const admin = new ManagementBrokerAdmin(new ManagementClient(config.management), new CounterRateTracker(), { cacheMs: config.management.cacheMs });
-  const bus = new AmqpMessageBus(config.amqp);
-  const guard = new AccessGuard(config.access, store.managed, admin, systemClock);
   const audit = new JsonAuditLog(config.auditLogFile);
-
-  const publisher = new MessagePublisher(bus, guard, events);
-  const producers = new ProducerService({
-    repository: store.producers,
-    publisher,
-    guard,
-    scheduler,
-    events,
-    ids: shortIdGenerator,
+  const appState = new AppStateFile(path.join(config.dataDir, 'app-state.json'));
+  const resolver = new StaticConnectionResolver(config.envConnection ? [config.envConnection] : [], config.globalAccess);
+  const active = new ActiveConnectionManager({
+    factory: createSessionFactory(config),
+    resolver,
+    appState,
     clock: systemClock,
-    random: mathRandomness,
-  });
-  const consumers = new ConsumerService({
-    repository: store.consumers,
-    bus,
-    guard,
-    scheduler,
-    events,
-    ids: shortIdGenerator,
-    random: mathRandomness,
+    fallbackId: config.envConnection?.profile.id ?? null,
   });
 
-  const exchanges = new ExchangeService(admin, guard, events);
-  const bindings = new BindingService(admin, guard, events);
-  const queues = new QueueService(admin, guard, exchanges, bindings, events, [producers]);
-  const mover = new MessageMover(bus, admin, guard, events);
-  const layout = new LayoutService(store.layout);
-
-  const topology = new GetTopology({
-    admin,
-    guard,
-    settings: { vhost: config.management.vhost, managementUiUrl: config.managementUiUrl },
-    bus,
-    producers,
-    consumers,
-    inflight: consumers,
-    layout,
-    view: config.view,
-    connectionName: config.amqp.connectionName,
-  });
-  const transfer = new TopologyTransfer({
-    topology,
-    admin,
-    guard,
-    exchanges,
-    queues,
-    bindings,
-    producers,
-    consumers,
-    layout,
-    vhost: config.management.vhost,
-    now: () => systemClock.now(),
-  });
-  const scenarios = new ScenarioService(SCENARIOS, { exchanges, queues, bindings, producers, consumers, layout }, new BrokerReset(admin, guard), async (kind, name) => guard.isManaged(kind, name) || (await admin.exists(kind, name)));
-  const lifecycle = new ApplicationLifecycle({ bus, guard, events, producers, consumers });
-
-  const flushState = () => store.flush();
   const shutdown = async () => {
-    flushState();
-    await Promise.all([bus.close(), audit.flush()]);
+    await active.dispose();
+    await audit.flush();
   };
 
-  return { config, guard, shutdown, flushState, admin, bus, audit, events, exchanges, queues, mover, bindings, publisher, producers, consumers, layout, topology, transfer, scenarios, lifecycle };
+  return { config, audit, appState, active, resolver, ready: active.restore(), shutdown, flushState: () => active.flush() };
 }
 
 /**
  * Singleton por processo. Guardado em `globalThis` porque o Next.js pode carregar
  * este módulo mais de uma vez (instrumentation, route handlers, HMR em dev),
- * e a simulação (conexão AMQP, timers) precisa ser única.
+ * e a conexão ativa (AMQP, timers) precisa ser única.
  */
 const globalKey = Symbol.for('rabbitmq-flow.container');
 type GlobalWithContainer = typeof globalThis & { [globalKey]?: Container };

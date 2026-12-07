@@ -1,26 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './env';
+import { buildAmqpUrl } from '@/domain/connections';
+import { ConfigError, loadConfig, type AppConfig } from './env';
+
+/** URL que a sessão monta para a conexão do `.env`. */
+function amqpUrlOf(config: AppConfig): string {
+  const env = config.envConnection;
+  if (!env) throw new Error('sem conexão do .env');
+  return buildAmqpUrl(env.profile, env.profile.username, env.secret.password, env.profile.heartbeat ?? config.amqpDefaults.heartbeat);
+}
 
 describe('loadConfig', () => {
   it('usa padrões locais', () => {
     const config = loadConfig({});
-    expect(config.amqp.url).toBe('amqp://guest:guest@localhost:5672/%2F?heartbeat=30');
-    expect(config.management).toMatchObject({ url: 'http://localhost:15672', user: 'guest', password: 'guest', vhost: '/' });
-    expect(config.access).toEqual({ readOnly: false, allowUnmanagedWrites: false, protectedPatterns: [] });
+    expect(amqpUrlOf(config)).toBe('amqp://guest:guest@localhost:5672/%2F?heartbeat=30');
+    expect(config.envConnection?.profile).toMatchObject({ id: 'env', source: 'env', environment: 'dev', managementUrl: 'http://localhost:15672', vhost: '/', username: 'guest' });
+    expect(config.envConnection?.secret).toEqual({ password: 'guest', managementUser: 'guest', managementPassword: 'guest' });
+    expect(config.globalAccess).toEqual({ readOnly: false, allowUnmanagedWrites: false, protectedPatterns: [] });
+    expect(config.envConnection?.profile.settings).toEqual({ readOnly: false, allowUnmanagedWrites: false, protectedPatterns: [] });
     expect(config.auth).toBeNull();
   });
 
   it('herda credenciais e vhost da URL AMQP', () => {
     const config = loadConfig({ RABBITMQ_URL: 'amqps://app%40x:s%3Ecret@mq.example.com/prod' });
-    expect(config.management).toMatchObject({ url: 'https://mq.example.com:15671', user: 'app@x', password: 's>cret', vhost: 'prod' });
-    expect(config.amqp.url).toContain('/prod?heartbeat=30');
-    expect(config.amqp.redactedUrl).not.toContain('cret');
+    expect(config.envConnection?.profile).toMatchObject({ managementUrl: 'https://mq.example.com:15671', username: 'app@x', vhost: 'prod', port: 5671 });
+    expect(config.envConnection?.secret).toEqual({ password: 's>cret', managementUser: 'app@x', managementPassword: 's>cret' });
+    expect(amqpUrlOf(config)).toContain('/prod?heartbeat=30');
+    expect(JSON.stringify(config.envConnection?.profile)).not.toContain('cret');
   });
 
   it('aplica RABBITMQ_VHOST na URL AMQP', () => {
     const config = loadConfig({ RABBITMQ_URL: 'amqp://u:p@h:5672', RABBITMQ_VHOST: 'team/a' });
-    expect(config.amqp.url).toBe('amqp://u:p@h:5672/team%2Fa?heartbeat=30');
-    expect(config.management.vhost).toBe('team/a');
+    expect(amqpUrlOf(config)).toBe('amqp://u:p@h:5672/team%2Fa?heartbeat=30');
+    expect(config.envConnection?.profile.vhost).toBe('team/a');
   });
 
   it('recusa vhosts divergentes', () => {
@@ -34,13 +45,15 @@ describe('loadConfig', () => {
       RABBITMQ_USER: 'admin',
       RABBITMQ_PASS: 'x',
     });
-    expect(config.amqp.url).toContain('heartbeat=5');
-    expect(config.management).toMatchObject({ url: 'https://mgmt.example.com/rabbit', user: 'admin', password: 'x', vhost: '/' });
+    expect(amqpUrlOf(config)).toContain('heartbeat=5');
+    expect(config.envConnection?.profile).toMatchObject({ managementUrl: 'https://mgmt.example.com/rabbit', vhost: '/' });
+    expect(config.envConnection?.secret).toEqual({ password: 'p', managementUser: 'admin', managementPassword: 'x' });
   });
 
-  it('lê flags de proteção', () => {
+  it('lê flags de proteção (globais e padrão da conexão do .env)', () => {
     const config = loadConfig({ READ_ONLY: 'true', ALLOW_UNMANAGED_WRITES: '0', PROTECTED_RESOURCES: 'orders.*, audit' });
-    expect(config.access).toEqual({ readOnly: true, allowUnmanagedWrites: false, protectedPatterns: ['orders.*', 'audit'] });
+    expect(config.globalAccess).toEqual({ readOnly: true, allowUnmanagedWrites: false, protectedPatterns: ['orders.*', 'audit'] });
+    expect(config.envConnection?.profile.settings).toEqual({ readOnly: true, allowUnmanagedWrites: false, protectedPatterns: ['orders.*', 'audit'] });
     expect(() => loadConfig({ READ_ONLY: 'talvez' })).toThrow(ConfigError);
   });
 
@@ -56,11 +69,11 @@ describe('loadConfig', () => {
   it('lê o recorte de exibição e o cache da Management API', () => {
     const defaults = loadConfig({});
     expect(defaults.view).toEqual({ visible: [], maxResources: 300 });
-    expect(defaults.management.cacheMs).toBe(1000);
+    expect(defaults.managementDefaults).toEqual({ timeoutMs: 10_000, cacheMs: 1000 });
 
     const custom = loadConfig({ VISIBLE_RESOURCES: 'orders.*, billing', MAX_CANVAS_RESOURCES: '50', RABBITMQ_MGMT_CACHE_MS: '0' });
     expect(custom.view).toEqual({ visible: ['orders.*', 'billing'], maxResources: 50 });
-    expect(custom.management.cacheMs).toBe(0);
+    expect(custom.managementDefaults.cacheMs).toBe(0);
     expect(() => loadConfig({ MAX_CANVAS_RESOURCES: '1' })).toThrow(ConfigError);
   });
 

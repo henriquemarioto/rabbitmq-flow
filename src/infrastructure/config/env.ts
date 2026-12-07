@@ -1,7 +1,15 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { parsePatternList, type AccessSettings } from '@/domain/access';
-import { buildAmqpUrl, defaultManagementUrl, parseAmqpUrl, redactCredentials } from '@/domain/connections';
+import { parsePatternList } from '@/domain/access';
+import {
+  defaultManagementUrl,
+  defaultSettings,
+  ENV_CONNECTION_ID,
+  parseAmqpUrl,
+  type ConnectionProfile,
+  type ConnectionSecret,
+  type GlobalAccess,
+} from '@/domain/connections';
 import { format } from '@/i18n';
 import { decodeKeyText } from '../connections/vault-key';
 
@@ -54,22 +62,23 @@ interface Credentials {
   password: string;
 }
 
-export interface ManagementConfig {
-  url: string;
-  user: string;
-  password: string;
-  vhost: string;
-  timeoutMs: number;
-  /** Por quanto tempo as listagens são reaproveitadas (0 = sem cache). */
-  cacheMs: number;
+/** Conexão definida pelo `.env` (RABBITMQ_URL e afins): só leitura na interface. */
+export interface EnvConnection {
+  profile: ConnectionProfile;
+  secret: ConnectionSecret;
 }
 
 export interface AppConfig {
-  amqp: { url: string; redactedUrl: string; connectionName: string; vhost: string };
-  management: ManagementConfig;
-  /** Link exibido no topo do dashboard; `null` esconde o botão. */
+  /** Conexão do `.env`; `null` quando não configurada. */
+  envConnection: EnvConnection | null;
+  /** Proteções do servidor, que valem para todas as conexões (ver `effectiveAccess`). */
+  globalAccess: GlobalAccess;
+  /** Padrões de toda conexão AMQP: heartbeat (a URL do `.env` pode sobrescrever) e nome da conexão no broker. */
+  amqpDefaults: { heartbeat: number; connectionName: string };
+  /** Tempo limite e cache (0 = sem cache) das chamadas à Management API. */
+  managementDefaults: { timeoutMs: number; cacheMs: number };
+  /** Link exibido no topo do dashboard para a conexão do `.env`; `null` esconde o botão. */
   managementUiUrl: string | null;
-  access: AccessSettings;
   /** Recorte do que o dashboard exibe. */
   view: { visible: string[]; maxResources: number };
   /** Credenciais por perfil; `null` = sem autenticação (todos são admin). */
@@ -90,10 +99,7 @@ export class ConfigError extends Error {
   }
 }
 
-/**
- * Lê e valida a configuração. A URL AMQP é a fonte da verdade para host, credenciais e vhost;
- * a Management API herda esses valores, a menos que sejam sobrescritos explicitamente.
- */
+/** Lê e valida a configuração. */
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   const result = schema.safeParse(env);
   if (!result.success) {
@@ -101,42 +107,64 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   const parsed = result.data;
 
-  const amqp = parseAmqpUrl(parsed.RABBITMQ_URL);
-  if (!amqp.ok) throw new ConfigError(`RABBITMQ_URL: ${format('en', amqp.error)}`);
-  const { scheme, host, port, username, password } = amqp.value;
-
-  const vhost = resolveVhost(amqp.value.vhost, parsed.RABBITMQ_VHOST);
-  const urlUser = username || 'guest';
-  const urlPass = password || 'guest';
-
-  // Normaliza: o vhost sempre explícito na URL e heartbeat definido (load balancers derrubam conexões ociosas).
-  const amqpUrl = buildAmqpUrl({ scheme, host, port, vhost }, urlUser, urlPass, amqp.value.heartbeat ?? parsed.RABBITMQ_HEARTBEAT);
-  const managementUrl = (parsed.RABBITMQ_MGMT_URL ?? defaultManagementUrl(scheme, host)).replace(/\/+$/, '');
-
+  const globalAccess: GlobalAccess = {
+    readOnly: parsed.READ_ONLY,
+    allowUnmanagedWrites: parsed.ALLOW_UNMANAGED_WRITES,
+    protectedPatterns: parsePatternList(parsed.PROTECTED_RESOURCES),
+  };
   const auth = resolveAuth(parsed);
 
   return {
-    amqp: { url: amqpUrl, redactedUrl: redactCredentials(amqpUrl), connectionName: parsed.RABBITMQ_CONNECTION_NAME, vhost },
-    management: {
-      url: managementUrl,
-      user: parsed.RABBITMQ_USER ?? urlUser,
-      password: parsed.RABBITMQ_PASS ?? urlPass,
-      vhost,
-      timeoutMs: parsed.RABBITMQ_MGMT_TIMEOUT_MS,
-      cacheMs: parsed.RABBITMQ_MGMT_CACHE_MS,
-    },
+    envConnection: resolveEnvConnection(parsed, globalAccess),
+    globalAccess,
+    amqpDefaults: { heartbeat: parsed.RABBITMQ_HEARTBEAT, connectionName: parsed.RABBITMQ_CONNECTION_NAME },
+    managementDefaults: { timeoutMs: parsed.RABBITMQ_MGMT_TIMEOUT_MS, cacheMs: parsed.RABBITMQ_MGMT_CACHE_MS },
     managementUiUrl: parsed.MANAGEMENT_UI_URL ?? null,
-    access: {
-      readOnly: parsed.READ_ONLY,
-      allowUnmanagedWrites: parsed.ALLOW_UNMANAGED_WRITES,
-      protectedPatterns: parsePatternList(parsed.PROTECTED_RESOURCES),
-    },
     view: { visible: parsePatternList(parsed.VISIBLE_RESOURCES), maxResources: parsed.MAX_CANVAS_RESOURCES },
     auth,
     auditLogFile: parsed.AUDIT_LOG_FILE ? path.resolve(parsed.AUDIT_LOG_FILE) : null,
     dataDir: path.resolve(parsed.DATA_DIR),
     vaultKey: parseVaultKey(parsed.CONNECTIONS_ENCRYPTION_KEY),
     allowConnectionManagement: parsed.ALLOW_CONNECTION_MANAGEMENT,
+  };
+}
+
+/**
+ * Conexão do `.env`. A URL AMQP é a fonte da verdade para host, credenciais e vhost;
+ * a Management API herda esses valores, a menos que sejam sobrescritos (RABBITMQ_MGMT_URL, RABBITMQ_USER/PASS).
+ */
+function resolveEnvConnection(parsed: z.output<typeof schema>, globalAccess: GlobalAccess): EnvConnection {
+  const amqp = parseAmqpUrl(parsed.RABBITMQ_URL);
+  if (!amqp.ok) throw new ConfigError(`RABBITMQ_URL: ${format('en', amqp.error)}`);
+  const { scheme, host, port, heartbeat } = amqp.value;
+  const vhost = resolveVhost(amqp.value.vhost, parsed.RABBITMQ_VHOST);
+  // Sem credenciais na URL, o padrão do RabbitMQ (guest/guest).
+  const username = amqp.value.username || 'guest';
+  const password = amqp.value.password || 'guest';
+  const managementUrl = (parsed.RABBITMQ_MGMT_URL ?? defaultManagementUrl(scheme, host)).replace(/\/+$/, '');
+
+  return {
+    profile: {
+      id: ENV_CONNECTION_ID,
+      name: 'Environment (.env)',
+      environment: 'dev',
+      source: 'env',
+      createdAt: new Date(0).toISOString(),
+      scheme,
+      host,
+      port,
+      vhost,
+      username,
+      managementUrl,
+      tls: { caPem: null, skipVerify: false },
+      ...(heartbeat === null ? {} : { heartbeat }),
+      settings: defaultSettings('dev', { ...globalAccess, protectedPatterns: [...globalAccess.protectedPatterns] }),
+    },
+    secret: {
+      password,
+      managementUser: parsed.RABBITMQ_USER ?? username,
+      managementPassword: parsed.RABBITMQ_PASS ?? password,
+    },
   };
 }
 

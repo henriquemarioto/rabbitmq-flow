@@ -19,7 +19,12 @@ export class ApplicationLifecycle {
   constructor(private readonly deps: LifecycleDeps) {}
 
   start(): Promise<void> {
-    this.started ??= this.boot();
+    if (!this.started) {
+      this.started = this.boot();
+      // Quem chama sem aguardar (rotas) não deve gerar rejeição não tratada: após o descarte
+      // da sessão, a conexão pendente falha de propósito ("conexão fechada").
+      this.started.catch(() => undefined);
+    }
     return this.started;
   }
 

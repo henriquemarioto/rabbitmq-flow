@@ -1,3 +1,3 @@
 import { route } from '@/server/http/route-handler';
 
-export const POST = route<{ id: string }>(({ app, params }) => app.consumers.stop(params.id));
+export const POST = route<{ id: string }>(({ conn, params }) => conn.consumers.stop(params.id));

@@ -1,8 +1,8 @@
 import { readBody, route } from '@/server/http/route-handler';
 import { deadLetterSchema } from '@/shared/api/schemas';
 
-export const PUT = route<{ name: string }>(async ({ app, params, request }) =>
-  app.queues.setDeadLetter(params.name, await readBody(request, deadLetterSchema)),
+export const PUT = route<{ name: string }>(async ({ conn, params, request }) =>
+  conn.queues.setDeadLetter(params.name, await readBody(request, deadLetterSchema)),
 );
 
-export const DELETE = route<{ name: string }>(({ app, params }) => app.queues.removeDeadLetter(params.name));
+export const DELETE = route<{ name: string }>(({ conn, params }) => conn.queues.removeDeadLetter(params.name));

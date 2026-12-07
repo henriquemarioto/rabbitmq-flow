@@ -8,19 +8,26 @@ vi.mock('server-only', () => ({}));
 
 const audit: AuditEntry[] = [];
 let readOnly = false;
-const container = {
-  config: { auth: { admin: { username: 'a', password: 'b' }, viewer: null } },
+const session = {
+  id: 'c1',
+  vhost: 'orders',
   lifecycle: { start: async () => undefined },
   guard: {
     assertWritable: () => {
       if (readOnly) throw AppError.forbidden(raw('read-only'));
     },
   },
+};
+let active: typeof session | null = session;
+const container = {
+  config: { auth: { admin: { username: 'a', password: 'b' }, viewer: null } },
+  ready: Promise.resolve(),
+  active: { current: () => active },
   audit: { record: (entry: AuditEntry) => audit.push(entry) },
 };
 vi.mock('../container', () => ({ getContainer: () => container }));
 
-const { route } = await import('./route-handler');
+const { appRoute, route } = await import('./route-handler');
 
 const request = (method: string, path: string, role?: string) =>
   new Request(`http://localhost${path}`, {
@@ -31,6 +38,7 @@ const request = (method: string, path: string, role?: string) =>
 beforeEach(() => {
   audit.length = 0;
   readOnly = false;
+  active = session;
 });
 
 describe('route()', () => {
@@ -39,7 +47,9 @@ describe('route()', () => {
     const response = await route(handler)(request('DELETE', '/api/queues/orders%20x?confirm=orders%20x', 'admin'));
     expect(response.status).toBe(200);
     expect(handler).toHaveBeenCalledOnce();
-    expect(audit).toEqual([expect.objectContaining({ user: 'alice', role: 'admin', method: 'DELETE', path: '/api/queues/orders x', outcome: 'ok', status: 200 })]);
+    expect(audit).toEqual([
+      expect.objectContaining({ user: 'alice', role: 'admin', method: 'DELETE', path: '/api/queues/orders x', outcome: 'ok', status: 200, connection: 'c1', vhost: 'orders' }),
+    ]);
   });
 
   it('leitor é barrado em escritas, inclusive nas permitidas em READ_ONLY', async () => {
@@ -81,5 +91,62 @@ describe('route()', () => {
     expect(response.status).toBe(500);
     expect(JSON.stringify(await response.json())).not.toContain('internal detail');
     expect(audit.map((e) => e.outcome)).toEqual(['denied', 'error']);
+  });
+
+  it('sem conexão ativa: 409 com code NO_CONNECTION', async () => {
+    active = null;
+    const handler = vi.fn(() => ({}));
+    const response = await route(handler)(request('GET', '/api/topology', 'admin'));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'NO_CONNECTION' });
+    expect(handler).not.toHaveBeenCalled();
+    const write = await route(handler)(request('POST', '/api/queues', 'admin'));
+    expect(write.status).toBe(409);
+    expect(audit).toEqual([expect.objectContaining({ outcome: 'denied', status: 409 })]);
+    expect(audit[0]).not.toHaveProperty('connection');
+  });
+
+  it('erros sem código próprio não trazem code', async () => {
+    const response = await route(() => {
+      throw AppError.notFound(raw('x'));
+    })(request('GET', '/api/x', 'admin'));
+    expect(response.status).toBe(404);
+    expect(await response.json()).not.toHaveProperty('code');
+  });
+});
+
+describe('appRoute()', () => {
+  it('funciona sem conexão ativa', async () => {
+    active = null;
+    const handler = vi.fn(({ conn }: { conn: unknown }) => ({ connected: conn !== null }));
+    const response = await appRoute(handler)(request('GET', '/api/health'));
+    expect(await response.json()).toEqual({ connected: false });
+  });
+
+  it('escrita de leitor é negada e auditada', async () => {
+    const handler = vi.fn(() => ({}));
+    const response = await appRoute(handler)(request('POST', '/api/connections', 'viewer'));
+    expect(response.status).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
+    expect(audit).toEqual([expect.objectContaining({ user: 'bob', outcome: 'denied', status: 403, path: '/api/connections' })]);
+  });
+
+  it('escritas são permitidas com a conexão em modo leitura e auditadas com a conexão', async () => {
+    readOnly = true;
+    const response = await appRoute(() => ({ ok: true }))(request('POST', '/api/connections/c1/activate', 'admin'));
+    expect(response.status).toBe(200);
+    expect(audit).toEqual([expect.objectContaining({ outcome: 'ok', connection: 'c1', vhost: 'orders' })]);
+  });
+
+  it('o log de um erro 500 não mostra senhas de URLs', async () => {
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void logged.push(args.map(String).join(' ')));
+    const response = await appRoute(() => {
+      throw new Error('connect failed amqp://u:p@broker:5672/');
+    })(request('POST', '/api/x', 'admin'));
+    spy.mockRestore();
+    expect(response.status).toBe(500);
+    expect(logged.join('\n')).toContain('amqp://u:***@broker');
+    expect(logged.join('\n')).not.toContain('amqp://u:p@');
   });
 });

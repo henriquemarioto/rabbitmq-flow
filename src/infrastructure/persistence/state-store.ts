@@ -16,8 +16,12 @@ export class StateStore {
 
   private readonly state: StateSnapshot;
 
-  constructor(private readonly file: JsonStateFile) {
+  constructor(
+    private readonly file: JsonStateFile,
+    vhost?: string,
+  ) {
     this.state = file.load();
+    if (vhost !== undefined) this.state.vhost = vhost;
     const persist = () => this.file.scheduleSave(() => this.state);
     this.producers = new SnapshotEntityRepository(() => this.state.producers, (items) => (this.state.producers = items), persist);
     this.consumers = new SnapshotEntityRepository(() => this.state.consumers, (items) => (this.state.consumers = items), persist);

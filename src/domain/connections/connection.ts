@@ -84,3 +84,13 @@ export function defaultSettings(environment: Environment, envDefaults: Connectio
 
 /** Cores do selo de ambiente (nomes de `BadgeColor` da interface). */
 export const ENVIRONMENT_COLOR = { dev: 'green', staging: 'yellow', prod: 'red' } as const satisfies Record<Environment, string>;
+
+/** Conexão ativa como a interface a vê (sem endereço nem segredos). */
+export interface ActiveConnectionInfo {
+  id: string;
+  /** Nome dado pelo usuário (não traduzido). */
+  name: string;
+  environment: Environment;
+  source: ConnectionSource;
+  readOnlySource: 'global' | 'connection' | null;
+}

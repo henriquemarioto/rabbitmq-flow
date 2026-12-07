@@ -5,6 +5,8 @@ import type { AuditOutcome } from '@/application/ports';
 import type { Session } from '@/domain/access';
 import { AppError, isAppError, type ErrorCode } from '@/domain/shared/errors';
 import { format, isMessageKey, LOCALE_COOKIE, msg, resolveLocale, translate, type Locale } from '@/i18n';
+import type { ConnectionSession } from '@/application/connections/connection-session';
+import { redactCredentials } from '@/domain/connections';
 import type { ApiErrorBody } from '@/shared/contracts';
 import { getContainer, type Container } from '../container';
 import { readSession } from './request-guard';
@@ -15,9 +17,10 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   NOT_FOUND: 404,
   FORBIDDEN: 403,
   UPSTREAM: 502,
+  NO_CONNECTION: 409,
 };
 
-export interface HandlerContext<P> {
+interface BaseContext<P> {
   request: Request;
   params: P;
   app: Container;
@@ -25,10 +28,21 @@ export interface HandlerContext<P> {
   session: Session;
 }
 
-type Handler<P> = (ctx: HandlerContext<P>) => Promise<unknown> | unknown;
+/** Contexto das rotas do broker: sempre há uma conexão ativa. */
+export interface HandlerContext<P> extends BaseContext<P> {
+  /** Sessão da conexão ativa (guard, serviços e adaptadores do broker). */
+  conn: ConnectionSession;
+}
+
+/** Contexto das rotas do app (conexões, saúde, eventos): podem rodar sem conexão ativa. */
+export interface AppHandlerContext<P> extends BaseContext<P> {
+  conn: ConnectionSession | null;
+}
+
+type Handler<C> = (ctx: C) => Promise<unknown> | unknown;
 
 export interface RouteOptions {
-  /** Permite o método mesmo com READ_ONLY=true (ex.: salvar posições no canvas). Leitores continuam bloqueados. */
+  /** Permite o método mesmo com a conexão em modo leitura (ex.: salvar posições no canvas). Leitores continuam bloqueados. */
   allowInReadOnly?: boolean;
   /** Trata um GET como escrita (ex.: espiar mensagens faz get + requeue e altera a fila). */
   writes?: boolean;
@@ -38,25 +52,44 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 type RouteSegment<P> = { params: Promise<P> };
 
 /**
- * Adapta um caso de uso a um Route Handler do Next.js:
- * injeta o container, serializa a resposta e traduz erros em status HTTP.
+ * Adapta um caso de uso do broker a um Route Handler do Next.js:
+ * exige uma conexão ativa (senão 409 `NO_CONNECTION`), aplica o modo leitura dela em escritas,
+ * serializa a resposta e traduz erros em status HTTP.
  */
-export function route<P = Record<string, never>>(handler: Handler<P>, options: RouteOptions = {}) {
+export function route<P = Record<string, never>>(handler: Handler<HandlerContext<P>>, options: RouteOptions = {}) {
+  return handle<P>(options, ({ conn, ...ctx }, writes) => {
+    if (!conn) throw AppError.noConnection(msg('connection.noneActive'));
+    if (writes && !options.allowInReadOnly) conn.guard.assertWritable();
+    return handler({ ...ctx, conn });
+  });
+}
+
+/**
+ * Rotas que não alteram o broker (gerenciar conexões, saúde, eventos): funcionam sem conexão ativa
+ * e o modo leitura da conexão não se aplica. Escritas continuam negadas a leitores e auditadas.
+ */
+export function appRoute<P = Record<string, never>>(handler: Handler<AppHandlerContext<P>>, options: RouteOptions = {}) {
+  return handle<P>(options, (ctx) => handler(ctx));
+}
+
+/** Núcleo comum: sessão, perfil leitor, auditoria e tradução de erros. */
+function handle<P>(options: RouteOptions, run: (ctx: AppHandlerContext<P>, writes: boolean) => Promise<unknown> | unknown) {
   return async (request: Request, segment?: RouteSegment<P>): Promise<Response> => {
     const writes = options.writes === true || !SAFE_METHODS.has(request.method);
     let app: Container | null = null;
     let session: Session | null = null;
+    let conn: ConnectionSession | null = null;
     let response: Response;
     try {
       app = getContainer();
       session = readSession(request.headers, app.config.auth !== null);
-      void app.lifecycle.start();
-      if (writes) {
-        if (session.role === 'viewer') throw AppError.forbidden(msg('access.viewer'));
-        if (!options.allowInReadOnly) app.guard.assertWritable();
-      }
+      // A restauração da conexão no boot é assíncrona: a primeira requisição espera por ela.
+      await app.ready.catch(() => undefined);
+      conn = app.active.current();
+      void conn?.lifecycle.start();
+      if (writes && session.role === 'viewer') throw AppError.forbidden(msg('access.viewer'));
       const params = (segment ? await segment.params : {}) as P;
-      const result = await handler({ request, params, app, session });
+      const result = await run({ request, params, app, session, conn }, writes);
       // Handlers que precisam de status próprio (ex.: readiness 503) devolvem a Response pronta.
       response = result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
     } catch (error) {
@@ -71,6 +104,8 @@ export function route<P = Record<string, never>>(handler: Handler<P>, options: R
         path: safePath(request.url),
         outcome: auditOutcome(response.status),
         status: response.status,
+        // Em qual broker a ação aconteceu (a conexão ativa no início da requisição).
+        ...(conn ? { connection: conn.id, vhost: conn.vhost } : {}),
       });
     }
     return response;
@@ -115,9 +150,15 @@ function toErrorResponse(error: unknown, locale: Locale): Response {
     const message = error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${text(i.message)}` : text(i.message))).join('; ');
     return json({ error: message, details: z.flattenError(error, (issue) => text(issue.message)) }, 400);
   }
-  if (isAppError(error)) return json({ error: format(locale, error.detail) }, STATUS_BY_CODE[error.code]);
-  // Erros inesperados podem carregar detalhes internos: o cliente recebe uma mensagem genérica.
-  console.error(error);
+  if (isAppError(error)) {
+    const body: ApiErrorBody = { error: format(locale, error.detail) };
+    // A interface volta para a tela de conexões quando não há conexão ativa.
+    if (error.code === 'NO_CONNECTION') body.code = 'NO_CONNECTION';
+    return json(body, STATUS_BY_CODE[error.code]);
+  }
+  // Erros inesperados podem carregar detalhes internos: o cliente recebe uma mensagem genérica,
+  // e o log nunca mostra senhas de URLs (amqplib e fetch às vezes as incluem na mensagem).
+  console.error(redactCredentials(String((error as Error)?.stack ?? error)));
   return json({ error: translate(locale, 'error.internal') }, 500);
 }
 

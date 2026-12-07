@@ -48,6 +48,9 @@ export const pt: Dictionary = {
   'connectionFailure.timeout': 'O broker não respondeu a tempo',
   'connectionFailure.unknown': 'A conexão falhou por um motivo desconhecido',
   'connection.closed': 'A conexão com o broker foi fechada (outra conexão foi ativada ou o app está desligando)',
+  'connection.noneActive': 'Nenhuma conexão ativa. Escolha uma na tela inicial.',
+  'connection.notFound': 'Conexão não encontrada',
+  'connection.activateFailed': 'Não foi possível ativar a conexão: {reason}',
   'vault.locked': 'As conexões salvas não podem ser lidas com a chave atual (CONNECTIONS_ENCRYPTION_KEY mudou?). Nada foi sobrescrito.',
 
   // ---------------------------------------------------------------- log de eventos

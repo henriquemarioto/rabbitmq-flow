@@ -5,6 +5,7 @@
 import type { AccessSettings, Session } from '@/domain/access';
 import type { Message } from '@/i18n';
 import type { Binding, BrokerOverview, ClientApp, Exchange, PeekedMessage, Queue } from '@/domain/broker';
+import type { ActiveConnectionInfo } from '@/domain/connections';
 import type { AppEvent } from '@/domain/events/app-event';
 import type { Layout } from '@/domain/layout';
 import type { Consumer, Producer } from '@/domain/simulation';
@@ -34,6 +35,8 @@ export interface Topology {
 /** Configuração do servidor relevante para a UI (sem segredos). */
 export interface DashboardSettings {
   access: AccessSettings;
+  /** Conexão ativa (nome e ambiente; nunca endereço nem credenciais). */
+  connection: ActiveConnectionInfo;
   vhost: string;
   /** Link para a Management UI do RabbitMQ; `null` esconde o botão. */
   managementUiUrl: string | null;
@@ -52,21 +55,37 @@ export interface ScenarioSummary {
   description: Message;
 }
 
+/** Avisos de configuração exibidos sem autenticação (nunca nomes, hosts nem segredos). */
+export type HealthWarning = 'vaultKeyGenerated';
+
+/** Liveness (público): o processo responde. */
 export interface Health {
   ok: true;
+  /** Conexão AMQP da conexão ativa aberta. */
   amqp: boolean;
+  /** Existe uma conexão ativa. */
+  connected: boolean;
+  warnings: HealthWarning[];
 }
 
-/** Readiness: pronto só com AMQP conectado e Management API respondendo. */
+/**
+ * Readiness: com uma conexão ativa, pronto só com AMQP conectado e Management API respondendo.
+ * Sem conexão ativa, o processo está pronto (para escolher uma conexão).
+ */
 export interface Readiness {
   ready: boolean;
   amqp: boolean;
   management: boolean;
+  connection: boolean;
 }
+
+/** Códigos de erro que a interface trata de forma específica. */
+export type ApiErrorCode = 'NO_CONNECTION';
 
 export interface ApiErrorBody {
   error: string;
   details?: unknown;
+  code?: ApiErrorCode;
 }
 
-export type { AccessSettings, AppEvent, Binding, BrokerOverview, Exchange, PeekedMessage, Queue };
+export type { AccessSettings, ActiveConnectionInfo, AppEvent, Binding, BrokerOverview, Exchange, PeekedMessage, Queue };

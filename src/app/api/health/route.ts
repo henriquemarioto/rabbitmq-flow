@@ -1,4 +1,5 @@
-import { route } from '@/server/http/route-handler';
+import { appRoute } from '@/server/http/route-handler';
 import type { Health } from '@/shared/contracts';
 
-export const GET = route(({ app }): Health => ({ ok: true, amqp: app.bus.isConnected() }));
+/** Liveness (público): sem nomes nem endereços de conexões. */
+export const GET = appRoute(({ conn }): Health => ({ ok: true, amqp: conn?.bus.isConnected() ?? false, connected: conn !== null, warnings: [] }));
