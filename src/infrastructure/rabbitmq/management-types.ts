@@ -45,10 +45,23 @@ export interface MgmtPolicy {
 
 export interface MgmtMessage {
   payload: string;
+  payload_encoding?: 'string' | 'base64';
+  payload_bytes?: number;
   routing_key: string;
   exchange: string;
   redelivered: boolean;
-  properties?: { headers?: Record<string, unknown> };
+  properties?: {
+    headers?: Record<string, unknown>;
+    content_type?: string;
+    delivery_mode?: number;
+    priority?: number;
+    message_id?: string;
+    correlation_id?: string;
+    timestamp?: number;
+    type?: string;
+    app_id?: string;
+    expiration?: string;
+  };
 }
 
 export interface MgmtOverview {

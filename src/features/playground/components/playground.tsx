@@ -14,6 +14,7 @@ import type { CommandDeps, PlaygroundCommands } from '../commands/types';
 import { useConnectionCommand } from '../commands/use-connection-command';
 import { useCreationCommand } from '../commands/use-creation-commands';
 import { useEntityCommands } from '../commands/use-entity-commands';
+import { useMessageCommands } from '../commands/use-message-commands';
 import { useRemovalCommands } from '../commands/use-removal-commands';
 import { useScenarioCommands } from '../commands/use-scenario-commands';
 import { useImportCommand } from '../commands/use-transfer-commands';
@@ -92,7 +93,11 @@ function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
 
   const entityCommands = useEntityCommands(deps);
   const removalCommands = useRemovalCommands(deps);
-  const commands = useMemo<PlaygroundCommands>(() => ({ ...entityCommands, ...removalCommands }), [entityCommands, removalCommands]);
+  const messageCommands = useMessageCommands(deps);
+  const commands = useMemo<PlaygroundCommands>(
+    () => ({ ...entityCommands, ...removalCommands, message: messageCommands }),
+    [entityCommands, removalCommands, messageCommands],
+  );
   const createNode = useCreationCommand(deps);
   const connect = useConnectionCommand(deps);
   const importTopology = useImportCommand(deps);

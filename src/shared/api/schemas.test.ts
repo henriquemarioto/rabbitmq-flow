@@ -7,6 +7,7 @@ import {
   consumerPatchSchema,
   createQueueSchema,
   producerPatchSchema,
+  peekQuerySchema,
   publishToQueueSchema,
   routingQuerySchema,
 } from './schemas';
@@ -129,5 +130,12 @@ describe('schemas de conexão', () => {
     it('limita exchange e routing key', () => {
       expect(routingQuerySchema.safeParse({ routingKey: 'k'.repeat(256) }).success).toBe(false);
     });
+  });
+
+  it('espiar: de 1 a 100 mensagens', () => {
+    expect(peekQuerySchema.parse({})).toEqual({ count: 10 });
+    expect(peekQuerySchema.parse({ count: '100' })).toEqual({ count: 100 });
+    expect(peekQuerySchema.safeParse({ count: '0' }).success).toBe(false);
+    expect(peekQuerySchema.safeParse({ count: '101' }).success).toBe(false);
   });
 });

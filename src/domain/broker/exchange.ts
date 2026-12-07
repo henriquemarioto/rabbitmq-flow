@@ -13,6 +13,8 @@ export interface ExchangeSpec {
 
 /** Exchange como existe no broker, com taxas de tráfego. */
 export interface Exchange extends ExchangeSpec {
+  /** Argumentos crus do broker (ex.: `alternate-exchange`), com os tipos originais. */
+  arguments: Record<string, unknown>;
   rateIn: number;
   rateOut: number;
 }

@@ -1,6 +1,6 @@
 .panel {
   width: 320px;
-  max-height: calc(100vh - var(--topbar-h) - 180px);
+  max-height: calc(100vh - var(--topbar-h) - 250px);
   display: flex;
   flex-direction: column;
   border: var(--border);

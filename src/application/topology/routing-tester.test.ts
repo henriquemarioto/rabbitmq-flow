@@ -3,7 +3,7 @@ import type { BrokerAdmin } from '@/application/ports';
 import type { Binding, Exchange, Queue } from '@/domain/broker';
 import { RoutingTester } from './routing-tester';
 
-const exchange = (name: string): Exchange => ({ name, type: 'fanout', durable: true, autoDelete: false, internal: false, alternateExchange: null, rateIn: 0, rateOut: 0 });
+const exchange = (name: string): Exchange => ({ name, type: 'fanout', durable: true, autoDelete: false, internal: false, alternateExchange: null, arguments: {}, rateIn: 0, rateOut: 0 });
 const binding = (source: string, destination: string): Binding => ({ source, destination, destinationType: 'queue', routingKey: '', arguments: {}, propertiesKey: '~' });
 
 function admin(): BrokerAdmin {

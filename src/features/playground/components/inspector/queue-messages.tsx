@@ -6,6 +6,7 @@ import { useI18n } from '@/i18n/react';
 import { Badge, Button, CodeBlock, Section } from '@/ui';
 import { playgroundApi } from '../../api/playground-api';
 import styles from './inspector.module.css';
+import { MessageBrowserDialog } from './message-browser-dialog';
 
 type PeekState = { status: 'idle' } | { status: 'loading' } | { status: 'loaded'; messages: PeekedMessage[] } | { status: 'error'; message: string };
 
@@ -14,6 +15,7 @@ const PEEK_COUNT = 10;
 /** Espia as mensagens da fila sem consumi-las (get + requeue). Remonte com `key` ao trocar de fila. */
 export function QueueMessages({ queue, denied }: { queue: string; denied: string | null }) {
   const [state, setState] = useState<PeekState>({ status: 'idle' });
+  const [browsing, setBrowsing] = useState(false);
   const { t } = useI18n();
 
   const load = async () => {
@@ -42,6 +44,10 @@ export function QueueMessages({ queue, denied }: { queue: string; denied: string
       {state.status === 'error' && <p className={styles.error}>{state.message}</p>}
       {state.status === 'loaded' && state.messages.length === 0 && <p className={styles.muted}>{t('inspector.queueEmpty')}</p>}
       {state.status === 'loaded' && state.messages.map((message, i) => <MessageCard key={i} message={message} />)}
+      <Button size="sm" block onClick={() => setBrowsing(true)} disabled={!!denied} title={denied ?? undefined}>
+        {t('browser.open')}
+      </Button>
+      {browsing && <MessageBrowserDialog queue={queue} denied={denied} onClose={() => setBrowsing(false)} />}
     </Section>
   );
 }

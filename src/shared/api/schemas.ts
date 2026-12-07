@@ -128,7 +128,8 @@ const nodeIdPattern = new RegExp(`^(${NODE_KINDS.join('|')}):.+$`);
 export const layoutSchema = z.record(z.string().regex(nodeIdPattern), z.object({ x: z.number(), y: z.number() }));
 
 export const eventsQuerySchema = z.object({ after: z.coerce.number().int().min(0).default(0) });
-export const peekQuerySchema = z.object({ count: z.coerce.number().int().default(10) });
+/** Espiar lê no máximo 100 mensagens por vez (cada uma é um get + requeue no broker). */
+export const peekQuerySchema = z.object({ count: z.coerce.number().int().min(1).max(100).default(10) });
 /** Operações destrutivas (apagar, purge) exigem repetir o nome do recurso. */
 export const confirmQuerySchema = z.object({ confirm: z.string().optional() });
 

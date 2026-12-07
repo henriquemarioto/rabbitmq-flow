@@ -53,6 +53,13 @@ describe('proteções do broker', () => {
     expect(registry.isManaged('queue', 'demo')).toBe(false);
   });
 
+  it('republicar (publicar uma cópia) numa exchange externa é negado e nada sai', async () => {
+    const { publisher, bus } = setup({}, { exchange: ['events'] });
+    const message = { exchange: 'events', routingKey: 'k', payload: '{}', headers: { 'x-flow-republished': 'true' }, persistent: true, priority: null, expiration: null };
+    expect(await errorCode(publisher.publishMany(message, 'manual', 1))).toBe('FORBIDDEN');
+    expect(bus.published).toEqual([]);
+  });
+
   it('não toca recursos externos por padrão', async () => {
     const { queues, exchanges, publisher, admin, bindings } = setup({}, { queue: ['orders'], exchange: ['events'] });
     expect(await errorCode(queues.delete('orders', 'orders'))).toBe('FORBIDDEN');

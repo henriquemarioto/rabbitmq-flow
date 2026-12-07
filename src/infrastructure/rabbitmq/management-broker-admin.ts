@@ -28,6 +28,8 @@ import { TtlCache } from './ttl-cache';
 import type { MgmtBinding, MgmtChannel, MgmtConnection, MgmtConsumer, MgmtExchange, MgmtMessage, MgmtOverview, MgmtPolicy, MgmtQueue } from './management-types';
 
 const DLX_POLICY_PRIORITY = 10;
+/** Bytes lidos de cada mensagem ao espiar (o resto fica no broker; `truncated` avisa a interface). */
+const PEEK_TRUNCATE_BYTES = 5000;
 
 const conditions = (flags: Record<string, boolean | undefined>) => {
   const active = Object.entries(flags).filter(([, on]) => on).map(([key]) => `${key}=true`);
@@ -169,16 +171,9 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
       count,
       ackmode: 'ack_requeue_true',
       encoding: 'auto',
-      truncate: 5000,
+      truncate: PEEK_TRUNCATE_BYTES,
     });
-    return raw.map((m) => ({
-      payload: m.payload,
-      routingKey: m.routing_key,
-      exchange: m.exchange,
-      redelivered: m.redelivered,
-      headers: m.properties?.headers ?? {},
-      deaths: readDeaths(m.properties?.headers),
-    }));
+    return raw.map((m) => toPeekedMessage(m));
   }
 
   // ------------------------------------------------------------------ escrita
@@ -254,6 +249,7 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
       autoDelete: e.auto_delete,
       internal: e.internal,
       alternateExchange: asString(e.arguments?.['alternate-exchange']),
+      arguments: e.arguments ?? {},
       rateIn: this.rates.rate(`e:${e.name}:in`, e.message_stats?.publish_in),
       rateOut: this.rates.rate(`e:${e.name}:out`, e.message_stats?.publish_out),
     };
@@ -292,6 +288,36 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
 
 const enc = encodeURIComponent;
 const destinationSegment = (b: Pick<BindingSpec, 'destinationType'>) => (b.destinationType === 'exchange' ? 'e' : 'q');
+
+function toPeekedMessage(m: MgmtMessage): PeekedMessage {
+  const encoding = m.payload_encoding === 'base64' ? 'base64' : 'string';
+  const p = m.properties ?? {};
+  // Tamanho do que veio (em bytes, como `payload_bytes`): base64 é decodificado para comparar.
+  const received = Buffer.byteLength(m.payload ?? '', encoding === 'base64' ? 'base64' : 'utf8');
+  const payloadBytes = m.payload_bytes ?? received;
+  return {
+    payload: m.payload ?? '',
+    payloadEncoding: encoding,
+    payloadBytes,
+    truncated: payloadBytes > received,
+    routingKey: m.routing_key,
+    exchange: m.exchange,
+    redelivered: m.redelivered,
+    headers: p.headers ?? {},
+    deaths: readDeaths(p.headers),
+    properties: {
+      contentType: asString(p.content_type),
+      deliveryMode: asNumber(p.delivery_mode),
+      priority: asNumber(p.priority),
+      messageId: asString(p.message_id),
+      correlationId: asString(p.correlation_id),
+      timestamp: asNumber(p.timestamp),
+      type: asString(p.type),
+      appId: asString(p.app_id),
+      expiration: asString(p.expiration),
+    },
+  };
+}
 
 function oneOf<T extends string>(allowed: readonly T[], value: string | null | undefined, fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback;

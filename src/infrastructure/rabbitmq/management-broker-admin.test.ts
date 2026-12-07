@@ -28,4 +28,42 @@ describe('ManagementBrokerAdmin (mapeamento)', () => {
     expect(bindings[0]?.arguments).toEqual({ 'x-match': 'all', version: 2, flag: true });
     expect(bindings[1]?.arguments).toEqual({});
   });
+
+  it('exchanges trazem os argumentos crus', async () => {
+    const { client } = stubClient({
+      '/exchanges/%2F': [{ name: 'e', type: 'topic', durable: true, auto_delete: false, internal: false, arguments: { 'alternate-exchange': 'ae', 'x-custom': 3 } }],
+    });
+    const [exchange] = await new ManagementBrokerAdmin(client, new CounterRateTracker()).listExchanges();
+    expect(exchange).toMatchObject({ name: 'e', alternateExchange: 'ae', arguments: { 'alternate-exchange': 'ae', 'x-custom': 3 } });
+  });
+
+  it('espiar mapeia codificação, tamanho, corte e propriedades', async () => {
+    const { client, calls } = stubClient({
+      '/queues/%2F/q/get': [
+        {
+          payload: 'abc',
+          payload_encoding: 'string',
+          payload_bytes: 9000,
+          routing_key: 'rk',
+          exchange: 'ex',
+          redelivered: true,
+          properties: { headers: { a: 1 }, content_type: 'application/json', delivery_mode: 2, priority: 3, message_id: 'm1', timestamp: 1700000000 },
+        },
+        { payload: 'AAEC', payload_encoding: 'base64', payload_bytes: 3, routing_key: '', exchange: '', redelivered: false },
+        { payload: 'olá', payload_encoding: 'string', payload_bytes: 4, routing_key: '', exchange: '', redelivered: false },
+      ],
+    });
+    const [cut, binary, accented] = await new ManagementBrokerAdmin(client, new CounterRateTracker()).peekQueue('q', 3);
+    expect(calls[0]?.body).toMatchObject({ count: 3, ackmode: 'ack_requeue_true', truncate: 5000 });
+    expect(cut).toMatchObject({
+      payloadEncoding: 'string',
+      payloadBytes: 9000,
+      truncated: true,
+      headers: { a: 1 },
+      properties: { contentType: 'application/json', deliveryMode: 2, priority: 3, messageId: 'm1', timestamp: 1700000000, correlationId: null, appId: null },
+    });
+    expect(binary).toMatchObject({ payloadEncoding: 'base64', payloadBytes: 3, truncated: false });
+    // Tamanho comparado em bytes UTF-8 (não em caracteres).
+    expect(accented?.truncated).toBe(false);
+  });
 });

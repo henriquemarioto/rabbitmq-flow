@@ -15,7 +15,7 @@ export class FakeBrokerAdmin implements BrokerAdmin {
   }
 
   async listExchanges() {
-    return [...this.existing.exchange].map((name) => ({ name, type: 'direct' as const, durable: true, autoDelete: false, internal: false, alternateExchange: null, rateIn: 0, rateOut: 0 }));
+    return [...this.existing.exchange].map((name) => ({ name, type: 'direct' as const, durable: true, autoDelete: false, internal: false, alternateExchange: null, arguments: {}, rateIn: 0, rateOut: 0 }));
   }
   async listQueues() {
     return [...this.existing.queue].map((name) => ({ name }) as Queue);

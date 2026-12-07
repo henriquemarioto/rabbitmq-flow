@@ -11,6 +11,7 @@ const exchange = (name: string, type: ExchangeType, extra: Partial<Exchange> = {
   autoDelete: false,
   internal: false,
   alternateExchange: null,
+  arguments: {},
   rateIn: 0,
   rateOut: 0,
   ...extra,

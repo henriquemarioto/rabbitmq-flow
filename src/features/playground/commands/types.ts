@@ -1,4 +1,4 @@
-import type { Exchange, Queue } from '@/domain/broker';
+import type { Exchange, PeekedMessage, Queue } from '@/domain/broker';
 import type { Position } from '@/domain/layout';
 import type { ConsumerView, ProducerView, Topology } from '@/shared/contracts';
 import type { RunCommand } from '../hooks/use-command-runner';
@@ -34,9 +34,14 @@ export interface EntityCommands {
   };
 }
 
+export interface MessageCommands {
+  /** Abre o formulário de republicação; `true` se a cópia foi publicada. */
+  republish(message: PeekedMessage): Promise<boolean>;
+}
+
 export interface RemovalCommands {
   removeNodes(nodes: readonly PlaygroundNode[]): Promise<void>;
   removeEdges(edges: readonly FlowEdge[]): Promise<void>;
 }
 
-export type PlaygroundCommands = EntityCommands & RemovalCommands;
+export type PlaygroundCommands = EntityCommands & RemovalCommands & { message: MessageCommands };

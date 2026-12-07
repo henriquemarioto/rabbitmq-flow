@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useI18n } from '@/i18n/react';
 import type { Topology } from '@/shared/contracts';
 import { Button, KeyValue, Section } from '@/ui';
@@ -10,6 +11,7 @@ import type { QueueNode } from '../../model/graph-types';
 import { QUEUE_ROLE_STYLE } from '../../model/queue-roles';
 import { InspectorHeader } from './inspector-header';
 import styles from './inspector.module.css';
+import { CodeDialog } from './code-dialog';
 import { QueueInsights } from './queue-insights';
 import { QueueMessages } from './queue-messages';
 
@@ -21,6 +23,7 @@ export function QueueInspector({ node, topology }: { node: QueueNode; topology: 
   const modifyDenied = access.modify('queue', queue.name);
   const destroyDenied = access.destroy('queue', queue.name);
   const args = Object.entries(queue.arguments);
+  const [showCode, setShowCode] = useState(false);
 
   return (
     <>
@@ -50,7 +53,7 @@ export function QueueInspector({ node, topology }: { node: QueueNode; topology: 
         <KeyValue label="Dead letter routing key" value={queue.deadLetterRoutingKey} />
         <KeyValue label="Policy" value={queue.policy} />
       </Section>
-      <QueueInsights key={queue.name} queue={queue} role={role} topology={topology} />
+      <QueueInsights key={`insights:${queue.name}`} queue={queue} role={role} topology={topology} />
       {args.length > 0 && (
         <Section title={t('inspector.arguments')}>
           {args.map(([key, value]) => (
@@ -85,10 +88,19 @@ export function QueueInspector({ node, topology }: { node: QueueNode; topology: 
             {t('inspector.createDlq')}
           </Button>
         )}
+        <Button block onClick={() => setShowCode(true)}>
+          {t('codegen.open')}
+        </Button>
         <Button variant="danger" block disabled={!!destroyDenied} onClick={() => void commands.removeNodes([node])}>
           {t('inspector.removeQueue')}
         </Button>
       </div>
+      {showCode && (
+        <CodeDialog
+          target={{ kind: 'queue', queue, bindings: topology.bindings.filter((b) => b.destinationType === 'queue' && b.destination === queue.name) }}
+          onClose={() => setShowCode(false)}
+        />
+      )}
       <QueueMessages key={queue.name} queue={queue.name} denied={modifyDenied} />
     </>
   );
