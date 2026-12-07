@@ -8,6 +8,7 @@ import {
   createQueueSchema,
   producerPatchSchema,
   publishToQueueSchema,
+  routingQuerySchema,
 } from './schemas';
 
 describe('API schemas', () => {
@@ -100,5 +101,33 @@ describe('schemas de conexão', () => {
   it('ativação limita o vhost', () => {
     expect(activateSchema.parse({})).toEqual({});
     expect(activateSchema.safeParse({ vhost: 'v'.repeat(256) }).success).toBe(false);
+  });
+
+  describe('routingQuerySchema', () => {
+    it('padrões: default exchange, sem headers', () => {
+      expect(routingQuerySchema.parse({})).toEqual({ exchange: '', routingKey: '', headers: {} });
+    });
+
+    it('headers em JSON com texto, número e booleano', () => {
+      expect(routingQuerySchema.parse({ headers: '{"a":"x","n":2,"b":true}' }).headers).toEqual({ a: 'x', n: 2, b: true });
+    });
+
+    it('recusa JSON inválido, objetos aninhados e texto longo demais', () => {
+      expect(routingQuerySchema.safeParse({ headers: '{nope' }).success).toBe(false);
+      expect(routingQuerySchema.safeParse({ headers: '{"a":{"b":1}}' }).success).toBe(false);
+      expect(routingQuerySchema.safeParse({ headers: '[1]' }).success).toBe(false);
+      expect(routingQuerySchema.safeParse({ headers: JSON.stringify({ a: 'x'.repeat(5000) }) }).success).toBe(false);
+    });
+
+    it('no máximo 50 headers', () => {
+      const many = Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`k${i}`, i]));
+      const result = routingQuerySchema.safeParse({ headers: JSON.stringify(many) });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.message).toBe('validation.headersTooMany');
+    });
+
+    it('limita exchange e routing key', () => {
+      expect(routingQuerySchema.safeParse({ routingKey: 'k'.repeat(256) }).success).toBe(false);
+    });
   });
 });

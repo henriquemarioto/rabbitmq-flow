@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n/react';
 import { cn, ToastProvider, useToast } from '@/ui';
 import { AccessContext } from '../commands/access-context';
 import { CommandsContext } from '../commands/commands-context';
+import { ToolsContext, type PlaygroundTools } from '../commands/tools-context';
 import type { CommandDeps, PlaygroundCommands } from '../commands/types';
 import { useConnectionCommand } from '../commands/use-connection-command';
 import { useCreationCommand } from '../commands/use-creation-commands';
@@ -21,11 +22,13 @@ import { useCommandRunner } from '../hooks/use-command-runner';
 import { useEventFeed } from '../hooks/use-event-feed';
 import { usePlaygroundGraph } from '../hooks/use-playground-graph';
 import { useViewFilter } from '../hooks/use-view-filter';
+import { useRoutingTester } from '../hooks/use-routing-tester';
 import { useScenarios } from '../hooks/use-scenarios';
 import { useViewedConnection } from '../hooks/use-viewed-connection';
 import { buildAccess } from '../model/access';
 import { collectAlerts } from '../model/alerts';
 import type { FlowEdge, PlaygroundNode } from '../model/graph-types';
+import { applyEdgeHighlight, applyNodeHighlight } from '../model/routing-highlight';
 import { getSelection } from '../model/selection';
 import { filterQuery, isFiltering } from '../model/view-filter';
 import { BrokerStats } from './canvas/broker-stats';
@@ -34,6 +37,7 @@ import { FlowCanvas } from './canvas/flow-canvas';
 import { DialogProvider } from './dialogs/dialog-provider';
 import { EventLog } from './event-log/event-log';
 import { Inspector } from './inspector/inspector';
+import { RoutingTesterPanel } from './routing/routing-tester-panel';
 import styles from './playground.module.css';
 import { Sidebar } from './sidebar/sidebar';
 import { TopBar } from './top-bar/top-bar';
@@ -76,7 +80,7 @@ function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
   const { topology } = graph;
   useViewedConnection(topology, onConnectionChanged);
   const notify = useToast();
-  const { f } = useI18n();
+  const { f, t } = useI18n();
   const access = useMemo(() => buildAccess(topology, f), [topology, f]);
   const { fitView, getNode, getNodes } = useReactFlow<PlaygroundNode, FlowEdge>();
 
@@ -130,12 +134,24 @@ function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
     [select, fitView],
   );
 
+  // ------------------------------------------------------------------ ferramentas
+  const routing = useRoutingTester();
+  const showRouting = routing.show;
+  const tools = useMemo<PlaygroundTools>(() => ({ openRoutingTester: showRouting }), [showRouting]);
+  const toolItems = useMemo(
+    () => [{ key: 'routing', label: t('routing.title'), hint: t('routing.subtitle'), onSelect: () => showRouting() }],
+    [t, showRouting],
+  );
+  const nodes = useMemo(() => applyNodeHighlight(graph.nodes, routing.highlight), [graph.nodes, routing.highlight]);
+  const edges = useMemo(() => applyEdgeHighlight(graph.edges, routing.highlight), [graph.edges, routing.highlight]);
+
   const selection = getSelection(graph.nodes, graph.edges);
   const status = busy ? 'busy' : !topology ? 'loading' : graph.nodes.length === 0 ? 'empty' : 'ready';
 
   return (
     <AccessContext.Provider value={access}>
     <CommandsContext.Provider value={commands}>
+    <ToolsContext.Provider value={tools}>
       <div className={cn(styles.app, selection && styles.withInspector)}>
         <div className={styles.top}>
           <TopBar
@@ -152,6 +168,7 @@ function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
             onFocusNode={focusNode}
             exportHref={playgroundApi.exportUrl(filterQuery(view.applied))}
             onImport={(file) => void importTopology(file)}
+            tools={toolItems}
           />
         </div>
         <div className={styles.side}>
@@ -166,8 +183,8 @@ function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
         </div>
         <main className={styles.canvas}>
           <FlowCanvas
-            nodes={graph.nodes}
-            edges={graph.edges}
+            nodes={nodes}
+            edges={edges}
             onNodesChange={graph.onNodesChange}
             onEdgesChange={graph.onEdgesChange}
             onConnect={(c) => void connect(c)}
@@ -176,6 +193,22 @@ function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
             status={status}
             overlay={topology && <BrokerStats topology={topology} />}
             toolbar={topology && <FilterBar filter={view.filter} onChange={view.setFilter} topology={topology} />}
+            panel={
+              topology &&
+              routing.open && (
+                <RoutingTesterPanel
+                  // Pedido novo com outra exchange (ex.: pelo inspector) reinicia o formulário.
+                  key={routing.preset?.at ?? 0}
+                  topology={topology}
+                  state={routing.state}
+                  preset={routing.preset}
+                  onTest={(input) => void routing.test(input)}
+                  onClear={routing.clear}
+                  onClose={routing.close}
+                  onFocusNode={focusNode}
+                />
+              )
+            }
             filtered={isFiltering(view.applied)}
             readOnly={!!access.readOnly}
           />
@@ -189,6 +222,7 @@ function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
           <EventLog events={feed.events} onClear={feed.clear} />
         </div>
       </div>
+    </ToolsContext.Provider>
     </CommandsContext.Provider>
     </AccessContext.Provider>
   );

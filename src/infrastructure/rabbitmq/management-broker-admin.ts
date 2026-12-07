@@ -36,8 +36,6 @@ const conditions = (flags: Record<string, boolean | undefined>) => {
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const asNumber = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 const asString = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-const stringify = (args: Record<string, unknown> | undefined) =>
-  Object.fromEntries(Object.entries(args ?? {}).map(([k, v]) => [k, String(v)]));
 
 export class ManagementBrokerAdmin implements BrokerAdmin {
   private readonly cache: TtlCache;
@@ -88,7 +86,8 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
         destination: b.destination,
         destinationType: b.destination_type,
         routingKey: b.routing_key,
-        arguments: stringify(b.arguments),
+        // Tipos originais preservados (ex.: número num binding de headers); a interface converte para rótulos.
+        arguments: b.arguments ?? {},
         propertiesKey: b.properties_key,
       }));
     });

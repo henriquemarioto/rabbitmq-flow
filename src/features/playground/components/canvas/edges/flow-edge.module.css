@@ -18,3 +18,8 @@
 .selected {
   background: var(--yellow);
 }
+
+/* Fora do caminho do testador de roteamento. */
+.dimmed {
+  opacity: 0.22;
+}

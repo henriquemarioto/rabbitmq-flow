@@ -4,7 +4,7 @@
  */
 import type { AccessSettings, Session } from '@/domain/access';
 import type { Message } from '@/i18n';
-import type { Binding, BrokerOverview, ClientApp, Exchange, PeekedMessage, Queue } from '@/domain/broker';
+import type { Binding, BrokerOverview, ClientApp, Exchange, PeekedMessage, Queue, RoutingResult } from '@/domain/broker';
 import type {
   ActiveConnectionInfo,
   AmqpScheme,
@@ -51,6 +51,12 @@ export interface DashboardSettings {
   managementUiUrl: string | null;
   /** Limite de filas + exchanges exibidas no canvas. */
   maxResources: number;
+}
+
+/** Resultado do testador de roteamento (`GET /api/routing`). */
+export interface RoutingTestResult extends RoutingResult {
+  /** Filas que receberiam a mensagem mas estão fora de `VISIBLE_RESOURCES` (nomes não revelados). */
+  hidden: number;
 }
 
 export interface EventsPage {

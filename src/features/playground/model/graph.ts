@@ -1,8 +1,9 @@
-import { queueAlerts, type Exchange, type Queue } from '@/domain/broker';
+import { queueAlerts, stringifyArguments, type Exchange, type Queue } from '@/domain/broker';
 import { COLUMN_GAP, gridPosition, nodeId, ROW_HEIGHT, type NodeKind, type Position } from '@/domain/layout';
 import type { MessageKey } from '@/i18n';
 import type { Topology } from '@/shared/contracts';
 import { HANDLES } from './connection-rules';
+import { alternateEdgeId, bindingEdgeId } from './routing-highlight';
 import type { EdgeLink, FlowEdge, PlaygroundNode } from './graph-types';
 import { summarizeHeaders } from './headers-text';
 import { classifyQueues } from './queue-roles';
@@ -102,7 +103,7 @@ export function buildEdges(topology: Topology, previous: readonly FlowEdge[], t:
     const flowing = (source?.rateIn ?? 0) > 0 && ((destinationQueue?.ratePublish ?? 0) > 0 || (destinationExchange?.rateIn ?? 0) > 0);
     add(
       {
-        id: `bind:${b.source}|${b.destinationType}|${b.destination}|${b.propertiesKey}`,
+        id: bindingEdgeId(b.source, b.destinationType, b.destination, b.propertiesKey),
         source: nodeId('exchange', b.source),
         target: nodeId(b.destinationType, b.destination),
         sourceHandle: HANDLES.out,
@@ -159,7 +160,7 @@ export function buildEdges(topology: Topology, previous: readonly FlowEdge[], t:
   for (const e of topology.exchanges) {
     if (!e.alternateExchange) continue;
     add(
-      { id: `ae:${e.name}`, source: nodeId('exchange', e.name), target: nodeId('exchange', e.alternateExchange), sourceHandle: HANDLES.alternate, targetHandle: HANDLES.in },
+      { id: alternateEdgeId(e.name), source: nodeId('exchange', e.name), target: nodeId('exchange', e.alternateExchange), sourceHandle: HANDLES.alternate, targetHandle: HANDLES.in },
       { link: { kind: 'alternate', exchange: e.name }, color: NODE_COLORS.exchange, dashed: true, active: false, label: 'alternate' },
     );
   }
@@ -174,8 +175,8 @@ function publishLabel(p: Topology['producers'][number], exchange: Exchange | und
   return p.routingKey ? `rk: ${p.routingKey}` : '';
 }
 
-function bindingLabel(source: Exchange | undefined, routingKey: string, args: Record<string, string>, t: LabelTranslator): string {
-  if (source?.type === 'headers') return summarizeHeaders(args);
+function bindingLabel(source: Exchange | undefined, routingKey: string, args: Record<string, unknown>, t: LabelTranslator): string {
+  if (source?.type === 'headers') return summarizeHeaders(stringifyArguments(args));
   if (source?.type === 'fanout') return '';
   return routingKey === '' ? t('common.emptyValue') : routingKey;
 }

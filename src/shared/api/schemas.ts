@@ -147,6 +147,34 @@ export const topologyQuerySchema = z.object({
   clients: z.enum(['0', '1']).default('1'),
 });
 
+export const MAX_ROUTING_HEADERS = 50;
+const routingHeaderValue = z.union([z.string().max(1024), z.number().finite(), z.boolean()]);
+/** Headers do teste de roteamento: JSON na query string, com limites de tamanho e de quantidade. */
+const routingHeaders = z
+  .string()
+  .max(4096)
+  .default('{}')
+  .transform((text, ctx) => {
+    try {
+      return JSON.parse(text || '{}') as unknown;
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'validation.headersJson' });
+      return z.NEVER;
+    }
+  })
+  .pipe(
+    z
+      .record(z.string().max(255), routingHeaderValue, { error: 'validation.headersJson' })
+      .refine((h) => Object.keys(h).length <= MAX_ROUTING_HEADERS, 'validation.headersTooMany'),
+  );
+
+/** Testar roteamento é só leitura: nada é publicado. */
+export const routingQuerySchema = z.object({
+  exchange: z.string().max(255).default(''),
+  routingKey: z.string().max(255).default(''),
+  headers: routingHeaders,
+});
+
 // ------------------------------------------------------------------ exportar / importar
 
 const position = z.object({ x: z.number().finite(), y: z.number().finite() });
@@ -283,6 +311,7 @@ export type ProducerPatchInput = z.input<typeof producerPatchSchema>;
 export type ConsumerCreateInput = z.input<typeof consumerCreateSchema>;
 export type ConsumerPatchInput = z.input<typeof consumerPatchSchema>;
 export type MoveMessagesInput = z.input<typeof moveMessagesSchema>;
+export type RoutingQueryInput = z.input<typeof routingQuerySchema>;
 export type ConnectionCreateInput = z.input<typeof connectionCreateSchema>;
 export type ConnectionPatchInput = z.input<typeof connectionPatchSchema>;
 export type ConnectionTestInput = z.input<typeof connectionTestSchema>;

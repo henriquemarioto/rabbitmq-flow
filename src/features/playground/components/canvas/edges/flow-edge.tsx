@@ -30,7 +30,7 @@ export function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePositio
       {data?.label && (
         <EdgeLabelRenderer>
           <div
-            className={cn(styles.label, selected && styles.selected)}
+            className={cn(styles.label, selected && styles.selected, data.route === 'dim' && styles.dimmed)}
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, color: data.link.kind === 'deadLetter' ? '#c4161c' : undefined }}
           >
             {data.label}

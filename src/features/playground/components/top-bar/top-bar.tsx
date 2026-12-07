@@ -9,6 +9,7 @@ import { Badge, Button, ButtonLink, LocaleSwitch, LogoIcon, StatusDot } from '@/
 import type { QueueAlert } from '../../model/alerts';
 import { HelpDialog } from '../help/help-dialog';
 import { AlertsMenu } from './alerts-menu';
+import { ToolsMenu, type ToolItem } from './tools-menu';
 import styles from './top-bar.module.css';
 
 interface TopBarProps {
@@ -25,9 +26,11 @@ interface TopBarProps {
   /** Link de download da exportação (com o filtro atual). */
   exportHref: string;
   onImport(file: File): void;
+  /** Itens do menu "Ferramentas" (testador de roteamento etc.). */
+  tools: readonly ToolItem[];
 }
 
-export function TopBar({ topology, online, busy, readOnly, onFitView, onVhostSwitched, alerts, onFocusNode, exportHref, onImport }: TopBarProps) {
+export function TopBar({ topology, online, busy, readOnly, onFitView, onVhostSwitched, alerts, onFocusNode, exportHref, onImport, tools }: TopBarProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const managementUrl = topology?.settings.managementUiUrl ?? null;
   const [helpOpen, setHelpOpen] = useState(false);
@@ -57,6 +60,7 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onVhostSwi
 
       <div className={styles.right}>
         {topology && <AlertsMenu alerts={alerts} onFocus={onFocusNode} />}
+        {topology && tools.length > 0 && <ToolsMenu items={tools} />}
         {readOnly && (
           <Badge color="yellow" title={readOnly}>
             {t(connection?.readOnlySource === 'connection' ? 'topbar.readOnlyConnection' : 'topbar.readOnly')}

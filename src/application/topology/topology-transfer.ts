@@ -4,6 +4,7 @@ import {
   isExportableQueue,
   SNAPSHOT_FORMAT,
   SNAPSHOT_VERSION,
+  stringifyArguments,
   toQueueSpec,
   type ExchangeSpec,
   type ImportConflict,
@@ -69,7 +70,14 @@ export class TopologyTransfer {
       queues: queues.map(toQueueSpec),
       bindings: view.bindings
         .filter((b) => (b.destinationType === 'queue' ? queueNames : exchangeNames).has(b.destination))
-        .map(({ source, destination, destinationType, routingKey, arguments: args }) => ({ source, destination, destinationType, routingKey, arguments: args })),
+        .map(({ source, destination, destinationType, routingKey, arguments: args }) => ({
+          source,
+          destination,
+          destinationType,
+          routingKey,
+          // O formato do snapshot guarda argumentos como texto (é o que a importação aceita).
+          arguments: stringifyArguments(args),
+        })),
       producers: view.producers.map(({ name, target, routingKey, payload, headers, persistent, priority, expiration, rate }) => ({
         name,
         target,

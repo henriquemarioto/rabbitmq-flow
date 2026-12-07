@@ -13,8 +13,9 @@ import type {
   ProducerPatchInput,
   PublishToExchangeInput,
   PublishToQueueInput,
+  RoutingQueryInput,
 } from '@/shared/api/schemas';
-import type { ConsumerView, EventsPage, PeekedMessage, ProducerView, ScenarioSummary, Topology } from '@/shared/contracts';
+import type { ConsumerView, EventsPage, PeekedMessage, ProducerView, RoutingTestResult, ScenarioSummary, Topology } from '@/shared/contracts';
 import { request } from '@/shared/api/http-client';
 
 const seg = encodeURIComponent;
@@ -28,6 +29,12 @@ export const playgroundApi = {
   exportUrl: (query = '') => `/api/topology/export${query}`,
   importTopology: (snapshot: unknown) => request<ImportResult>('POST', '/topology/import', snapshot),
   saveLayout: (positions: Layout) => request<Ok>('PUT', '/layout', positions),
+
+  /** Simula o roteamento (só leitura: nada é publicado). Os headers vão como JSON na query. */
+  routing: {
+    test: ({ exchange = '', routingKey = '', headers = '{}' }: RoutingQueryInput) =>
+      request<RoutingTestResult>('GET', `/routing?${new URLSearchParams({ exchange, routingKey, headers })}`),
+  },
 
   events: {
     after: (id: number) => request<EventsPage>('GET', `/events?after=${id}`),

@@ -15,6 +15,7 @@ import { ConsumerService } from '@/application/simulation/consumer-service';
 import { MessagePublisher } from '@/application/simulation/message-publisher';
 import { ProducerService } from '@/application/simulation/producer-service';
 import { GetTopology } from '@/application/topology/get-topology';
+import { RoutingTester } from '@/application/topology/routing-tester';
 import { TopologyTransfer } from '@/application/topology/topology-transfer';
 import { buildAmqpUrl, redactCredentials, type ActiveConnectionInfo } from '@/domain/connections';
 import type { AppConfig } from '@/infrastructure/config/env';
@@ -130,6 +131,7 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
     vhost,
     now: () => systemClock.now(),
   });
+  const routing = new RoutingTester(admin, globals.view.visible);
   const scenarios = new ScenarioService(
     SCENARIOS,
     { exchanges, queues, bindings, producers, consumers, layout },
@@ -156,6 +158,7 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
     layout,
     topology,
     transfer,
+    routing,
     scenarios,
     lifecycle,
     start: () => lifecycle.start(),

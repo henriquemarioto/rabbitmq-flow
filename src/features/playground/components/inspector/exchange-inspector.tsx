@@ -5,6 +5,7 @@ import { useI18n } from '@/i18n/react';
 import { Button, KeyValue, Section } from '@/ui';
 import { useAccess } from '../../commands/access-context';
 import { useCommands } from '../../commands/commands-context';
+import { useTools } from '../../commands/tools-context';
 import { perSecond } from '../../model/format';
 import type { ExchangeNode } from '../../model/graph-types';
 import { NODE_COLORS } from '../../model/theme';
@@ -13,6 +14,7 @@ import styles from './inspector.module.css';
 
 export function ExchangeInspector({ node, bindings }: { node: ExchangeNode; bindings: readonly Binding[] }) {
   const commands = useCommands();
+  const tools = useTools();
   const access = useAccess();
   const { t } = useI18n();
   const { exchange, managed } = node.data;
@@ -45,6 +47,9 @@ export function ExchangeInspector({ node, bindings }: { node: ExchangeNode; bind
       <div className={styles.actions}>
         <Button variant="primary" block disabled={!!modifyDenied} onClick={() => void commands.exchange.publish(exchange)}>
           {t('inspector.publishMessage')}
+        </Button>
+        <Button block onClick={() => tools.openRoutingTester(exchange.name)}>
+          {t('inspector.testRouting')}
         </Button>
         <Button variant="danger" block disabled={!!destroyDenied} onClick={() => void commands.removeNodes([node])}>
           {t('inspector.removeExchange')}

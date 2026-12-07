@@ -8,3 +8,4 @@ export * from './move';
 export * from './client';
 export * from './alerts';
 export * from './snapshot';
+export * from './routing';

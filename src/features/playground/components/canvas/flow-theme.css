@@ -45,3 +45,14 @@
   background: rgba(255, 210, 63, 0.15);
   border: 2px dashed var(--ink);
 }
+
+/* Testador de roteamento: o caminho da mensagem em destaque, o resto esmaecido. */
+.react-flow__node.route-dim,
+.react-flow__edge.route-dim {
+  opacity: 0.22;
+  transition: opacity 160ms ease-out;
+}
+
+.react-flow__node.route-hit {
+  filter: drop-shadow(0 0 0 var(--yellow)) drop-shadow(0 0 6px var(--yellow));
+}
