@@ -1,4 +1,5 @@
 import 'server-only';
+import path from 'node:path';
 import { AccessGuard } from '@/application/access/access-guard';
 import { BindingService } from '@/application/broker/binding-service';
 import { BrokerReset } from '@/application/broker/broker-reset';
@@ -56,7 +57,7 @@ function createContainer(): Container {
   const config = loadConfig();
   const scheduler = new NodeScheduler();
   const events = new InMemoryEventLog();
-  const store = new StateStore(new JsonStateFile(config.dataDir));
+  const store = new StateStore(new JsonStateFile(path.join(config.dataDir, 'state.json')));
 
   const admin = new ManagementBrokerAdmin(new ManagementClient(config.management), new CounterRateTracker(), { cacheMs: config.management.cacheMs });
   const bus = new AmqpMessageBus(config.amqp);

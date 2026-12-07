@@ -1,5 +1,6 @@
 import { AppError } from '@/domain/shared/errors';
 import { msg } from '@/i18n';
+import { fetchTransport, type HttpResponse, type HttpTransport } from './http-transport';
 
 export type HttpMethod = 'GET' | 'PUT' | 'POST' | 'DELETE';
 
@@ -9,27 +10,30 @@ export interface ManagementClientOptions {
   password: string;
   vhost: string;
   timeoutMs: number;
+  /** Transporte HTTP (padrão: `fetch`); um transporte próprio permite CA personalizada no TLS. */
+  transport?: HttpTransport;
 }
 
 /** Cliente mínimo da HTTP API do plugin de Management do RabbitMQ. */
 export class ManagementClient {
   private readonly authorization: string;
+  private readonly transport: HttpTransport;
   readonly vhost: string;
 
   constructor(private readonly options: ManagementClientOptions) {
     this.authorization = `Basic ${Buffer.from(`${options.user}:${options.password}`).toString('base64')}`;
     this.vhost = encodeURIComponent(options.vhost);
+    this.transport = options.transport ?? fetchTransport;
   }
 
   async request<T = unknown>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
-    let response: Response;
+    let response: HttpResponse;
     try {
-      response = await fetch(`${this.options.url}/api${path}`, {
+      response = await this.transport(`${this.options.url}/api${path}`, {
         method,
         headers: { Authorization: this.authorization, 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(this.options.timeoutMs),
+        timeoutMs: this.options.timeoutMs,
       });
     } catch (error) {
       const timedOut = (error as Error)?.name === 'TimeoutError';
@@ -37,18 +41,18 @@ export class ManagementClient {
     }
     if (response.status === 201 || response.status === 204) return null as T;
 
-    const text = await response.text();
-    const data = parseJson(text);
-    if (!response.ok) throw this.toError(response, data);
+    const data = parseJson(response.text);
+    if (response.status < 200 || response.status >= 300) throw this.toError(response, data);
     return data as T;
   }
 
-  private toError(response: Response, data: unknown): AppError {
+  private toError(response: HttpResponse, data: unknown): AppError {
     const reason = String((isRecord(data) && (data.reason ?? data.error)) || response.statusText);
     if (response.status === 404) return AppError.notFound(msg('management.notFound', { reason }));
     if (response.status === 401) return AppError.upstream(msg('management.unauthorized'));
     if (response.status === 403) return AppError.forbidden(msg('management.forbidden', { reason }));
-    if (response.status >= 500) return AppError.upstream(msg('management.error', { reason }));
+    // 3xx (redirecionamento não seguido) também é problema do outro lado.
+    if (response.status >= 500 || response.status < 400) return AppError.upstream(msg('management.error', { reason }));
     return AppError.validation(msg('management.error', { reason }));
   }
 }

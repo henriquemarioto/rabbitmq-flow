@@ -26,7 +26,7 @@ export const en = {
   'scenario.notFound': 'Unknown scenario',
   'management.timeout': 'The RabbitMQ Management API did not respond in time',
   'management.unavailable': 'The RabbitMQ Management API is unavailable',
-  'management.unauthorized': 'RabbitMQ rejected the Management API credentials (RABBITMQ_USER/RABBITMQ_PASS)',
+  'management.unauthorized': 'RabbitMQ rejected the Management API credentials',
   'management.forbidden': 'The Management API user is not allowed to perform this operation. RabbitMQ: {reason}',
   'management.notFound': 'RabbitMQ: {reason}',
   'management.error': 'RabbitMQ: {reason}',
@@ -45,6 +45,8 @@ export const en = {
   'connectionFailure.unreachable': 'Could not reach the host: check the address, the port and the network',
   'connectionFailure.timeout': 'The broker did not answer in time',
   'connectionFailure.unknown': 'The connection failed for an unknown reason',
+  'connection.closed': 'The broker connection was closed (another connection was activated or the app is shutting down)',
+  'vault.locked': 'Saved connections cannot be read with the current key (CONNECTIONS_ENCRYPTION_KEY changed?). Nothing was overwritten.',
 
   // ---------------------------------------------------------------- log de eventos
   'event.amqpLost': 'AMQP connection lost, reconnecting...',

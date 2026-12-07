@@ -90,6 +90,15 @@ export class ProducerService implements QueueDeletionListener {
     [...this.tickers.keys()].forEach((id) => this.stop(id));
   }
 
+  /**
+   * Para os tickers sem registrar a parada (troca de conexão): `autoStart` continua `true`,
+   * então `resume()` os retoma quando a conexão for ativada de novo.
+   */
+  suspendAll(): void {
+    for (const cancel of this.tickers.values()) cancel();
+    this.tickers.clear();
+  }
+
   /** Retoma os producers que estavam em modo contínuo (boot). */
   resume(): void {
     for (const producer of this.deps.repository.list()) {

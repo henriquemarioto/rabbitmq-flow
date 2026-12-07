@@ -95,6 +95,16 @@ export class ConsumerService implements InflightTracker {
     await Promise.all([...this.workers.keys()].map((id) => this.stop(id)));
   }
 
+  /**
+   * Fecha as inscrições sem mudar `running` (troca de conexão): a intenção é preservada
+   * e `resume()` os reinicia quando a conexão for ativada de novo.
+   */
+  async suspendAll(): Promise<void> {
+    const workers = [...this.workers.values()];
+    this.workers.clear();
+    await Promise.all(workers.map((worker) => worker.close()));
+  }
+
   /** Desconecta o consumer da fila (parando o consumo). */
   async detach(id: string): Promise<void> {
     await this.stop(id);

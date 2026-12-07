@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { z } from 'zod';
 import type { ResourceKind } from '@/domain/access';
 import type { Layout } from '@/domain/layout';
 import { createConsumer, createProducer, emptyStats, type Consumer, type Producer } from '@/domain/simulation';
+import { writeFileAtomic } from './atomic-write';
 
 /** Nome do recurso → instante (ms) em que foi criado pelo app. */
 export type ManagedSnapshot = Record<ResourceKind, Record<string, number>>;
@@ -13,6 +13,8 @@ export interface StateSnapshot {
   consumers: Consumer[];
   layout: Layout;
   managed: ManagedSnapshot;
+  /** Vhost a que o arquivo pertence (o nome do arquivo é só um hash; isto ajuda a inspecionar). */
+  vhost?: string;
 }
 
 const nullableNumber = z.preprocess((v) => (v === '' || v === undefined ? null : v), z.coerce.number().nullable());
@@ -36,22 +38,20 @@ const snapshotSchema = z.object({
       queue: z.record(z.string(), z.number()).catch({}),
     })
     .catch({ exchange: {}, queue: {} }),
+  vhost: z.string().optional().catch(undefined),
 });
 
 const emptySnapshot = (): StateSnapshot => ({ producers: [], consumers: [], layout: {}, managed: { exchange: {}, queue: {} } });
 
-/** Arquivo JSON com o estado da simulação. Escritas são agrupadas (debounce). */
+/** Arquivo JSON com o estado da simulação de uma conexão e vhost. Escritas são agrupadas (debounce). */
 export class JsonStateFile {
-  private readonly file: string;
   private timer: NodeJS.Timeout | null = null;
   private pending: (() => StateSnapshot) | null = null;
 
   constructor(
-    private readonly dir: string,
+    private readonly file: string,
     private readonly debounceMs = 300,
-  ) {
-    this.file = path.join(dir, 'state.json');
-  }
+  ) {}
 
   load(): StateSnapshot {
     let raw: unknown;
@@ -75,6 +75,7 @@ export class JsonStateFile {
       })),
       layout: parsed.data.layout,
       managed: parsed.data.managed,
+      ...(parsed.data.vhost === undefined ? {} : { vhost: parsed.data.vhost }),
     };
   }
 
@@ -95,11 +96,8 @@ export class JsonStateFile {
 
   private write(snapshot: StateSnapshot): void {
     try {
-      fs.mkdirSync(this.dir, { recursive: true });
-      // Escreve em arquivo temporário e renomeia: um crash no meio não corrompe o estado.
-      const tmp = `${this.file}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(snapshot, null, 2), { mode: 0o600 });
-      fs.renameSync(tmp, this.file);
+      // Temporário + rename: um crash no meio não corrompe o estado.
+      writeFileAtomic(this.file, JSON.stringify(snapshot, null, 2));
     } catch (error) {
       console.error('Failed to save state', (error as Error).message);
     }

@@ -28,7 +28,7 @@ export const pt: Dictionary = {
   'scenario.notFound': 'Cenário desconhecido',
   'management.timeout': 'A Management API do RabbitMQ não respondeu a tempo',
   'management.unavailable': 'A Management API do RabbitMQ está indisponível',
-  'management.unauthorized': 'O RabbitMQ recusou as credenciais da Management API (RABBITMQ_USER/RABBITMQ_PASS)',
+  'management.unauthorized': 'O RabbitMQ recusou as credenciais da Management API',
   'management.forbidden': 'O usuário da Management API não tem permissão para esta operação. RabbitMQ: {reason}',
   'management.notFound': 'RabbitMQ: {reason}',
   'management.error': 'RabbitMQ: {reason}',
@@ -47,6 +47,8 @@ export const pt: Dictionary = {
   'connectionFailure.unreachable': 'Não foi possível alcançar o host: confira o endereço, a porta e a rede',
   'connectionFailure.timeout': 'O broker não respondeu a tempo',
   'connectionFailure.unknown': 'A conexão falhou por um motivo desconhecido',
+  'connection.closed': 'A conexão com o broker foi fechada (outra conexão foi ativada ou o app está desligando)',
+  'vault.locked': 'As conexões salvas não podem ser lidas com a chave atual (CONNECTIONS_ENCRYPTION_KEY mudou?). Nada foi sobrescrito.',
 
   // ---------------------------------------------------------------- log de eventos
   'event.amqpLost': 'Conexão AMQP perdida, reconectando...',

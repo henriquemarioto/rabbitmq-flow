@@ -1,6 +1,9 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { parsePatternList, type AccessSettings } from '@/domain/access';
+import { buildAmqpUrl, defaultManagementUrl, parseAmqpUrl, redactCredentials } from '@/domain/connections';
+import { format } from '@/i18n';
+import { decodeKeyText } from '../connections/vault-key';
 
 const boolean = (fallback: boolean) =>
   z
@@ -42,6 +45,8 @@ const schema = z.object({
   AUTH_VIEWER_PASSWORD: optional,
   AUDIT_LOG_FILE: optional,
   DATA_DIR: z.string().default('data'),
+  CONNECTIONS_ENCRYPTION_KEY: optional,
+  ALLOW_CONNECTION_MANAGEMENT: boolean(true),
 });
 
 interface Credentials {
@@ -72,6 +77,10 @@ export interface AppConfig {
   /** Arquivo extra para a auditoria (JSON Lines); o stdout sempre recebe. */
   auditLogFile: string | null;
   dataDir: string;
+  /** Chave do cofre de conexões (CONNECTIONS_ENCRYPTION_KEY); `null` = gerar/ler `DATA_DIR/connections.key`. */
+  vaultKey: Buffer | null;
+  /** Permite criar, editar, apagar e testar conexões (ALLOW_CONNECTION_MANAGEMENT). */
+  allowConnectionManagement: boolean;
 }
 
 export class ConfigError extends Error {
@@ -92,31 +101,22 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   const parsed = result.data;
 
-  let amqpUrl: URL;
-  try {
-    amqpUrl = new URL(parsed.RABBITMQ_URL);
-  } catch {
-    throw new ConfigError('RABBITMQ_URL is not a valid URL');
-  }
-  const scheme = amqpUrl.protocol.replace(/:$/, '');
-  if (scheme !== 'amqp' && scheme !== 'amqps') throw new ConfigError('RABBITMQ_URL must start with amqp:// or amqps://');
-  if (!amqpUrl.hostname) throw new ConfigError('RABBITMQ_URL has no host');
+  const amqp = parseAmqpUrl(parsed.RABBITMQ_URL);
+  if (!amqp.ok) throw new ConfigError(`RABBITMQ_URL: ${format('en', amqp.error)}`);
+  const { scheme, host, port, username, password } = amqp.value;
 
-  const vhost = resolveVhost(amqpUrl, parsed.RABBITMQ_VHOST);
-  const urlUser = decodeURIComponent(amqpUrl.username) || 'guest';
-  const urlPass = decodeURIComponent(amqpUrl.password) || 'guest';
+  const vhost = resolveVhost(amqp.value.vhost, parsed.RABBITMQ_VHOST);
+  const urlUser = username || 'guest';
+  const urlPass = password || 'guest';
 
   // Normaliza: o vhost sempre explícito na URL e heartbeat definido (load balancers derrubam conexões ociosas).
-  amqpUrl.pathname = `/${encodeURIComponent(vhost)}`;
-  if (!amqpUrl.searchParams.has('heartbeat')) amqpUrl.searchParams.set('heartbeat', String(parsed.RABBITMQ_HEARTBEAT));
-
-  const tls = scheme === 'amqps';
-  const managementUrl = (parsed.RABBITMQ_MGMT_URL ?? `${tls ? 'https' : 'http'}://${amqpUrl.hostname}:${tls ? 15671 : 15672}`).replace(/\/+$/, '');
+  const amqpUrl = buildAmqpUrl({ scheme, host, port, vhost }, urlUser, urlPass, amqp.value.heartbeat ?? parsed.RABBITMQ_HEARTBEAT);
+  const managementUrl = (parsed.RABBITMQ_MGMT_URL ?? defaultManagementUrl(scheme, host)).replace(/\/+$/, '');
 
   const auth = resolveAuth(parsed);
 
   return {
-    amqp: { url: amqpUrl.toString(), redactedUrl: redact(amqpUrl), connectionName: parsed.RABBITMQ_CONNECTION_NAME, vhost },
+    amqp: { url: amqpUrl, redactedUrl: redactCredentials(amqpUrl), connectionName: parsed.RABBITMQ_CONNECTION_NAME, vhost },
     management: {
       url: managementUrl,
       user: parsed.RABBITMQ_USER ?? urlUser,
@@ -135,11 +135,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     auth,
     auditLogFile: parsed.AUDIT_LOG_FILE ? path.resolve(parsed.AUDIT_LOG_FILE) : null,
     dataDir: path.resolve(parsed.DATA_DIR),
+    vaultKey: parseVaultKey(parsed.CONNECTIONS_ENCRYPTION_KEY),
+    allowConnectionManagement: parsed.ALLOW_CONNECTION_MANAGEMENT,
   };
 }
 
-function resolveVhost(url: URL, explicit: string | undefined): string {
-  const fromPath = url.pathname && url.pathname !== '/' ? decodeURIComponent(url.pathname.slice(1)) : undefined;
+function resolveVhost(urlVhost: string, explicit: string | undefined): string {
+  // Sem caminho na URL (ou `/`), vale o RABBITMQ_VHOST.
+  const fromPath = urlVhost !== '/' ? urlVhost : undefined;
   if (fromPath !== undefined && explicit !== undefined && fromPath !== explicit) {
     throw new ConfigError(`the RABBITMQ_URL vhost ("${fromPath}") differs from RABBITMQ_VHOST ("${explicit}"). Use only one of them.`);
   }
@@ -163,8 +166,10 @@ function resolveAuth(parsed: z.output<typeof schema>): AppConfig['auth'] {
   return { admin, viewer };
 }
 
-function redact(url: URL): string {
-  const copy = new URL(url.toString());
-  if (copy.password) copy.password = '***';
-  return copy.toString();
+/** A chave nunca entra na mensagem de erro (nem em parte). */
+function parseVaultKey(value: string | undefined): Buffer | null {
+  if (value === undefined) return null;
+  const key = decodeKeyText(value);
+  if (!key) throw new ConfigError('CONNECTIONS_ENCRYPTION_KEY must be 32 bytes, hex or base64 (e.g. openssl rand -base64 32)');
+  return key;
 }

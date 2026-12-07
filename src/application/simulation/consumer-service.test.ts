@@ -23,6 +23,8 @@ function delivery(): Delivery & { acks: number; nacks: boolean[] } {
 
 describe('ConsumerService', () => {
   let handlers: SubscriptionHandlers | null;
+  let closed: number;
+  let subscribed: number;
   let scheduler: ManualScheduler;
   let repository: InMemoryRepository<Consumer>;
   let events: MemoryEventLog;
@@ -32,7 +34,8 @@ describe('ConsumerService', () => {
       bus: fakeBus({
         consume: async (_queue, _options, h) => {
           handlers = h;
-          return { isOpen: true, close: async () => undefined };
+          subscribed++;
+          return { isOpen: true, close: async () => void closed++ };
         },
       }),
       guard: testGuard(),
@@ -44,6 +47,8 @@ describe('ConsumerService', () => {
 
   beforeEach(() => {
     handlers = null;
+    closed = 0;
+    subscribed = 0;
     scheduler = new ManualScheduler();
     repository = new InMemoryRepository<Consumer>();
     events = new MemoryEventLog();
@@ -80,6 +85,19 @@ describe('ConsumerService', () => {
     handlers?.onCancel();
     expect(service.list()[0]?.active).toBe(false);
     expect(repository.find(c.id)?.running).toBe(false);
+  });
+
+  it('suspendAll fecha as inscrições mas mantém running; resume reinicia', async () => {
+    const service = build(0.9);
+    const c = service.create({ name: 'w', queue: 'q' });
+    await service.start(c.id);
+    await service.suspendAll();
+    expect(closed).toBe(1);
+    expect(service.list()[0]?.active).toBe(false);
+    expect(repository.find(c.id)?.running).toBe(true);
+    await service.resume();
+    expect(subscribed).toBe(2);
+    expect(service.list()[0]?.active).toBe(true);
   });
 
   it('exige fila para iniciar', async () => {

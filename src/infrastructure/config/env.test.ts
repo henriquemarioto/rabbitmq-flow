@@ -79,4 +79,28 @@ describe('loadConfig', () => {
     expect(loadConfig({}).auditLogFile).toBeNull();
     expect(loadConfig({ AUDIT_LOG_FILE: 'data/audit.jsonl' }).auditLogFile).toMatch(/data\/audit\.jsonl$/);
   });
+
+  it('chave do cofre: hex ou base64 de 32 bytes', () => {
+    const key = Buffer.alloc(32, 5);
+    expect(loadConfig({}).vaultKey).toBeNull();
+    expect(loadConfig({ CONNECTIONS_ENCRYPTION_KEY: key.toString('hex') }).vaultKey?.equals(key)).toBe(true);
+    expect(loadConfig({ CONNECTIONS_ENCRYPTION_KEY: key.toString('base64') }).vaultKey?.equals(key)).toBe(true);
+  });
+
+  it.each([Buffer.alloc(31, 5).toString('base64'), 'garbage!value-x', 'ab'.repeat(31)])('chave inválida %#: erro sem ecoar o valor', (value) => {
+    let error: unknown;
+    try {
+      loadConfig({ CONNECTIONS_ENCRYPTION_KEY: value });
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as Error).message).toMatch(/CONNECTIONS_ENCRYPTION_KEY must be 32 bytes/);
+    expect((error as Error).message).not.toContain(value);
+  });
+
+  it('gerenciar conexões é permitido por padrão', () => {
+    expect(loadConfig({}).allowConnectionManagement).toBe(true);
+    expect(loadConfig({ ALLOW_CONNECTION_MANAGEMENT: 'false' }).allowConnectionManagement).toBe(false);
+  });
 });
