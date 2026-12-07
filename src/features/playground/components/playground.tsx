@@ -19,7 +19,9 @@ import { useRemovalCommands } from '../commands/use-removal-commands';
 import { useScenarioCommands } from '../commands/use-scenario-commands';
 import { useImportCommand } from '../commands/use-transfer-commands';
 import { playgroundApi } from '../api/playground-api';
+import { useAlertNotifications } from '../hooks/use-alert-notifications';
 import { useCommandRunner } from '../hooks/use-command-runner';
+import { useModHotkey } from '../hooks/use-hotkey';
 import { useEventFeed } from '../hooks/use-event-feed';
 import { usePlaygroundGraph } from '../hooks/use-playground-graph';
 import { useViewFilter } from '../hooks/use-view-filter';
@@ -28,11 +30,13 @@ import { useScenarios } from '../hooks/use-scenarios';
 import { useViewedConnection } from '../hooks/use-viewed-connection';
 import { buildAccess } from '../model/access';
 import { collectAlerts } from '../model/alerts';
+import { buildPaletteItems, type PaletteItem } from '../model/command-palette';
 import type { FlowEdge, PlaygroundNode } from '../model/graph-types';
 import { applyEdgeHighlight, applyNodeHighlight } from '../model/routing-highlight';
 import { getSelection } from '../model/selection';
 import { filterQuery, isFiltering } from '../model/view-filter';
 import { BrokerStats } from './canvas/broker-stats';
+import { CommandPalette } from './command-palette/command-palette';
 import { FilterBar } from './canvas/filter-bar';
 import { FlowCanvas } from './canvas/flow-canvas';
 import { DialogProvider } from './dialogs/dialog-provider';
@@ -100,7 +104,8 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
   const graph = usePlaygroundGraph(view.applied);
   const { topology } = graph;
   const notify = useToast();
-  const { f, t } = useI18n();
+  const { f, t, locale, setLocale } = useI18n();
+  const router = useRouter();
   const changedElsewhere = useCallback(() => onConnectionChanged(true), [onConnectionChanged]);
   // Escritas recusadas por troca de conexão remontam a tela: o aviso diz em qual broker ela está agora,
   // com destaque quando é produção.
@@ -201,6 +206,44 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
       },
     ];
   }, [t, showRouting, isAdmin]);
+  // ------------------------------------------------------------------ notificações e paleta
+  const notifications = useAlertNotifications(alerts, topology !== null, topology?.settings.connection.name ?? '');
+  const { status: notifyStatus, enable: enableNotify, disable: disableNotify } = notifications;
+  const toggleNotifications = useCallback(() => {
+    if (notifyStatus === 'on') return disableNotify();
+    void enableNotify().then((next) => {
+      if (next === 'on') notify(t('notify.enabled'), 'ok');
+      else if (next === 'denied') notify(t('notify.denied'), 'error');
+      else if (next === 'unsupported') notify(t('notify.unsupported'), 'error');
+    });
+  }, [notifyStatus, enableNotify, disableNotify, notify, t]);
+
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useModHotkey('k', () => topology && setPaletteOpen((open) => !open));
+  // Só o que o canvas mostra (já recortado por VISIBLE_RESOURCES e pelo limite do canvas).
+  const paletteItems = useMemo(
+    () =>
+      buildPaletteItems({
+        queues: graph.nodes.flatMap((n) => (n.type === 'queue' ? [n.data.queue.name] : [])),
+        exchanges: graph.nodes.flatMap((n) => (n.type === 'exchange' ? [n.data.exchange.name] : [])),
+        isAdmin,
+        t,
+      }),
+    [graph.nodes, isAdmin, t],
+  );
+  const runPaletteItem = useCallback(
+    ({ action }: PaletteItem) => {
+      if (action.type === 'focus') focusNode(action.nodeId);
+      else if (action.type === 'home') router.push('/');
+      else if (action.type === 'health') tools.openHealth();
+      else if (action.type === 'diff') tools.openDiff();
+      else if (action.type === 'routing') showRouting();
+      else if (action.type === 'language') setLocale(locale === 'en' ? 'pt' : 'en');
+      else fit();
+    },
+    [focusNode, router, tools, showRouting, setLocale, locale, fit],
+  );
+
   const nodes = useMemo(() => applyNodeHighlight(graph.nodes, routing.highlight), [graph.nodes, routing.highlight]);
   const edges = useMemo(() => applyEdgeHighlight(graph.edges, routing.highlight), [graph.edges, routing.highlight]);
 
@@ -228,6 +271,8 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
             exportHref={playgroundApi.exportUrl(filterQuery(view.applied))}
             onImport={(file) => void importTopology(file)}
             tools={toolItems}
+            notifications={{ status: notifyStatus, onToggle: toggleNotifications }}
+            onOpenPalette={() => setPaletteOpen(true)}
           />
         </div>
         <div className={styles.side}>
@@ -281,6 +326,7 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
           <EventLog events={feed.events} onClear={feed.clear} />
         </div>
       </div>
+      {paletteOpen && <CommandPalette items={paletteItems} onRun={runPaletteItem} onClose={() => setPaletteOpen(false)} />}
       {healthOpen && <HealthPanel onClose={() => setHealthOpen(false)} />}
       {diffOpen && topology && (
         <DiffDialog active={{ id: topology.settings.connection.id, vhost: topology.settings.vhost }} onClose={() => setDiffOpen(false)} />

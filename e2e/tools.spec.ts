@@ -131,3 +131,21 @@ test('the environment diff compares the active vhost with another one, admins on
   }
   await viewer.close();
 });
+
+test('the command palette finds a queue and opens it (Ctrl+K)', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(palette).toBeVisible();
+  await palette.getByRole('combobox').fill('paydlq');
+  await expect(palette.getByRole('option').first()).toContainText('payments.dlq-1');
+  await page.keyboard.press('Enter');
+  await expect(palette).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'payments.dlq-1' })).toBeVisible();
+
+  // Esc fecha sem executar nada.
+  await page.keyboard.press('Control+k');
+  await expect(palette).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette).toHaveCount(0);
+});

@@ -5,7 +5,8 @@ import { ENVIRONMENT_COLOR } from '@/domain/connections';
 import { VhostPicker } from '@/features/connections';
 import { useI18n } from '@/i18n/react';
 import type { ActiveConnectionInfo, Topology } from '@/shared/contracts';
-import { Badge, Button, ButtonLink, LocaleSwitch, LogoIcon, StatusDot } from '@/ui';
+import { Badge, BellIcon, BellOffIcon, Button, ButtonLink, Kbd, LocaleSwitch, LogoIcon, StatusDot } from '@/ui';
+import type { NotifyStatus } from '../../hooks/use-alert-notifications';
 import type { QueueAlert } from '../../model/alerts';
 import { HelpDialog } from '../help/help-dialog';
 import { AlertsMenu } from './alerts-menu';
@@ -28,9 +29,26 @@ interface TopBarProps {
   onImport(file: File): void;
   /** Itens do menu "Ferramentas" (testador de roteamento etc.). */
   tools: readonly ToolItem[];
+  /** Notificações do navegador para alertas novos (opt-in). */
+  notifications: { status: NotifyStatus; onToggle(): void };
+  onOpenPalette(): void;
 }
 
-export function TopBar({ topology, online, busy, readOnly, onFitView, onVhostSwitched, alerts, onFocusNode, exportHref, onImport, tools }: TopBarProps) {
+export function TopBar({
+  topology,
+  online,
+  busy,
+  readOnly,
+  onFitView,
+  onVhostSwitched,
+  alerts,
+  onFocusNode,
+  exportHref,
+  onImport,
+  tools,
+  notifications,
+  onOpenPalette,
+}: TopBarProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const managementUrl = topology?.settings.managementUiUrl ?? null;
   const [helpOpen, setHelpOpen] = useState(false);
@@ -60,7 +78,13 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onVhostSwi
 
       <div className={styles.right}>
         {topology && <AlertsMenu alerts={alerts} onFocus={onFocusNode} />}
+        {topology && <NotifyToggle {...notifications} />}
         {topology && tools.length > 0 && <ToolsMenu items={tools} />}
+        {topology && (
+          <Button size="sm" onClick={onOpenPalette} title={t('palette.open')} aria-label={t('palette.title')}>
+            <Kbd>{isMac() ? '⌘K' : 'Ctrl K'}</Kbd>
+          </Button>
+        )}
         {readOnly && (
           <Badge color="yellow" title={readOnly}>
             {t(connection?.readOnlySource === 'connection' ? 'topbar.readOnlyConnection' : 'topbar.readOnly')}
@@ -123,6 +147,21 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onVhostSwi
       </div>
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
     </header>
+  );
+}
+
+/** Só renderizado no cliente (depois da primeira topologia): pode ler o navegador. */
+const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+/** Sino das notificações: liga (pede permissão), desliga, ou explica por que não dá. */
+function NotifyToggle({ status, onToggle }: { status: NotifyStatus; onToggle(): void }) {
+  const { t } = useI18n();
+  const title = t(status === 'on' ? 'notify.disable' : status === 'denied' ? 'notify.denied' : status === 'unsupported' ? 'notify.unsupported' : 'notify.enable');
+  const on = status === 'on';
+  return (
+    <Button size="sm" variant={on ? 'accent' : undefined} onClick={onToggle} disabled={status === 'unsupported'} title={title} aria-label={t('notify.label')} aria-pressed={on}>
+      {on ? <BellIcon /> : <BellOffIcon />}
+    </Button>
   );
 }
 
