@@ -12,6 +12,7 @@ import type { ConsumerService } from '../simulation/consumer-service';
 import type { MessagePublisher } from '../simulation/message-publisher';
 import type { ProducerService } from '../simulation/producer-service';
 import type { GetTopology } from '../topology/get-topology';
+import type { QueueHistory } from '../topology/queue-history';
 import type { RoutingTester } from '../topology/routing-tester';
 import type { TopologyTransfer } from '../topology/topology-transfer';
 
@@ -41,6 +42,8 @@ export interface ConnectionSession {
   readonly transfer: TopologyTransfer;
   /** Testador de roteamento (simulação, sem publicar). */
   readonly routing: RoutingTester;
+  /** Histórico recente das filas exibidas (em memória, zera ao trocar de conexão). */
+  readonly history: QueueHistory;
   readonly scenarios: ScenarioService;
   readonly lifecycle: ApplicationLifecycle;
   /** Conecta ao broker (com retentativas) e retoma a simulação. */

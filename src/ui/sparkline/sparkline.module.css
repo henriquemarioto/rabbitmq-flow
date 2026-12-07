@@ -1,0 +1,12 @@
+.spark {
+  display: block;
+  flex: none;
+  border: var(--border-thin);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+.base {
+  stroke: var(--subtle);
+  stroke-width: 1;
+}

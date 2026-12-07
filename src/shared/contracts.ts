@@ -4,7 +4,7 @@
  */
 import type { AccessSettings, Session } from '@/domain/access';
 import type { Message } from '@/i18n';
-import type { Binding, BrokerOverview, ClientApp, Exchange, PeekedMessage, Queue, RoutingResult } from '@/domain/broker';
+import type { Binding, BrokerOverview, ClientApp, DrainEstimate, Exchange, PeekedMessage, Queue, QueueSample, RoutingResult } from '@/domain/broker';
 import type {
   ActiveConnectionInfo,
   AmqpScheme,
@@ -57,6 +57,14 @@ export interface DashboardSettings {
 export interface RoutingTestResult extends RoutingResult {
   /** Filas que receberiam a mensagem mas estão fora de `VISIBLE_RESOURCES` (nomes não revelados). */
   hidden: number;
+}
+
+/** Histórico recente de uma fila (`GET /api/queues/:name/history`). */
+export interface QueueHistoryView {
+  samples: QueueSample[];
+  drain: DrainEstimate;
+  /** Intervalo entre amostras no servidor. */
+  intervalMs: number;
 }
 
 export interface EventsPage {

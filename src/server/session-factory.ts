@@ -15,6 +15,7 @@ import { ConsumerService } from '@/application/simulation/consumer-service';
 import { MessagePublisher } from '@/application/simulation/message-publisher';
 import { ProducerService } from '@/application/simulation/producer-service';
 import { GetTopology } from '@/application/topology/get-topology';
+import { QueueHistory } from '@/application/topology/queue-history';
 import { RoutingTester } from '@/application/topology/routing-tester';
 import { TopologyTransfer } from '@/application/topology/topology-transfer';
 import { buildAmqpUrl, redactCredentials, type ActiveConnectionInfo } from '@/domain/connections';
@@ -106,6 +107,7 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
   // MANAGEMENT_UI_URL descreve o broker do `.env`; conexões salvas apontam para a própria Management API.
   const managementUiUrl = profile.source === 'env' ? globals.managementUiUrl : profile.managementUrl;
 
+  const history = new QueueHistory(systemClock);
   const topology = new GetTopology({
     admin,
     guard,
@@ -117,6 +119,7 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
     layout,
     view: globals.view,
     connectionName: globals.amqpDefaults.connectionName,
+    history,
   });
   const transfer = new TopologyTransfer({
     topology,
@@ -159,6 +162,7 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
     topology,
     transfer,
     routing,
+    history,
     scenarios,
     lifecycle,
     start: () => lifecycle.start(),

@@ -1,6 +1,7 @@
 'use client';
 
 import { useI18n } from '@/i18n/react';
+import type { Topology } from '@/shared/contracts';
 import { Button, KeyValue, Section } from '@/ui';
 import { useAccess } from '../../commands/access-context';
 import { useCommands } from '../../commands/commands-context';
@@ -9,9 +10,10 @@ import type { QueueNode } from '../../model/graph-types';
 import { QUEUE_ROLE_STYLE } from '../../model/queue-roles';
 import { InspectorHeader } from './inspector-header';
 import styles from './inspector.module.css';
+import { QueueInsights } from './queue-insights';
 import { QueueMessages } from './queue-messages';
 
-export function QueueInspector({ node }: { node: QueueNode }) {
+export function QueueInspector({ node, topology }: { node: QueueNode; topology: Topology }) {
   const commands = useCommands();
   const access = useAccess();
   const { t } = useI18n();
@@ -48,6 +50,7 @@ export function QueueInspector({ node }: { node: QueueNode }) {
         <KeyValue label="Dead letter routing key" value={queue.deadLetterRoutingKey} />
         <KeyValue label="Policy" value={queue.policy} />
       </Section>
+      <QueueInsights key={queue.name} queue={queue} role={role} topology={topology} />
       {args.length > 0 && (
         <Section title={t('inspector.arguments')}>
           {args.map(([key, value]) => (

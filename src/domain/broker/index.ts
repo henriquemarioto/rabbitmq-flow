@@ -9,3 +9,5 @@ export * from './client';
 export * from './alerts';
 export * from './snapshot';
 export * from './routing';
+export * from './queue-trend';
+export * from './diagnosis';

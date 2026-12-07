@@ -15,7 +15,7 @@ import type {
   PublishToQueueInput,
   RoutingQueryInput,
 } from '@/shared/api/schemas';
-import type { ConsumerView, EventsPage, PeekedMessage, ProducerView, RoutingTestResult, ScenarioSummary, Topology } from '@/shared/contracts';
+import type { ConsumerView, EventsPage, PeekedMessage, ProducerView, QueueHistoryView, RoutingTestResult, ScenarioSummary, Topology } from '@/shared/contracts';
 import { request } from '@/shared/api/http-client';
 
 const seg = encodeURIComponent;
@@ -60,6 +60,7 @@ export const playgroundApi = {
     purge: (name: string, confirm: string) => request<Ok>('POST', `/queues/${seg(name)}/purge?confirm=${seg(confirm)}`),
     move: (name: string, confirm: string, input: MoveMessagesInput) =>
       request<MoveResult>('POST', `/queues/${seg(name)}/move?confirm=${seg(confirm)}`, input),
+    history: (name: string) => request<QueueHistoryView>('GET', `/queues/${seg(name)}/history`),
     peek: (name: string, count = 10) => request<PeekedMessage[]>('GET', `/queues/${seg(name)}/messages?count=${count}`),
     publish: (name: string, input: PublishToQueueInput) => request<Ok>('POST', `/queues/${seg(name)}/publish`, input),
     setDeadLetter: (name: string, input: DeadLetterInput) => request<Ok>('PUT', `/queues/${seg(name)}/dead-letter`, input),
