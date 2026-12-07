@@ -1,5 +1,5 @@
 import type { AccessSettings } from '@/domain/access';
-import type { ConnectionProfile, ConnectionSecret } from '@/domain/connections';
+import type { CheckResult, ConnectionEndpoint, ConnectionProfile, ConnectionSecret, ManagementCheckResult } from '@/domain/connections';
 import type { ConnectionSession } from '../connections/connection-session';
 
 /** Conexão pronta para ser ativada: perfil, segredos, vhost escolhido e proteções efetivas. */
@@ -44,4 +44,43 @@ export interface AppStateRepository {
   touch(id: string, isoDate: string): void;
   /** Esquece uma conexão apagada. */
   forget(id: string): void;
+}
+
+/** Conexão salva, com os segredos (só existe no servidor; nunca vai para respostas nem logs). */
+export type StoredConnection = ConnectionProfile & { secret: ConnectionSecret };
+
+export type VaultState = 'ok' | 'empty' | 'locked';
+/** `file` = chave gerada em `DATA_DIR/connections.key` (o app avisa: em servidores, use a variável). */
+export type VaultKeySource = 'env' | 'file';
+/** Por que o cofre está trancado (`unreadable` = arquivo ilegível ou JSON inválido). */
+export type VaultLockReason = 'format' | 'keyMismatch' | 'tampered' | 'unreadable';
+
+export interface VaultStatus {
+  state: VaultState;
+  keySource: VaultKeySource;
+  reason?: VaultLockReason;
+}
+
+/** Cofre das conexões salvas (ADR-0011). Trancado, recusa escritas com `vault.locked`. */
+export interface ConnectionVault {
+  status(): VaultStatus;
+  list(): StoredConnection[];
+  find(id: string): StoredConnection | undefined;
+  save(connection: StoredConnection): void;
+  delete(id: string): void;
+}
+
+/** Endereço e credenciais a testar (ainda não salvos, ou mesclados com os segredos salvos). */
+export interface ProbeTarget extends ConnectionEndpoint {
+  password: string;
+}
+
+/** Testa conexões sem ativá-las (formulário de conexão). */
+export interface ConnectionProbe {
+  /** Abre e fecha uma conexão AMQP. Nunca rejeita: falhas viram `ok: false`. */
+  testAmqp(target: ProbeTarget, timeoutMs: number): Promise<CheckResult>;
+  /** Credenciais, versão, tags do usuário e acesso ao vhost na Management API. Nunca rejeita. */
+  testManagement(target: ProbeTarget, timeoutMs: number): Promise<ManagementCheckResult>;
+  /** Nomes dos vhosts visíveis para o usuário. Falha com `AppError.upstream`. */
+  listVhosts(target: ProbeTarget, timeoutMs: number): Promise<string[]>;
 }

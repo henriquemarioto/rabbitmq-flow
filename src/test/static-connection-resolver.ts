@@ -1,7 +1,7 @@
 import { effectiveAccess, type ConnectionProfile, type ConnectionSecret, type GlobalAccess } from '@/domain/connections';
 import { AppError } from '@/domain/shared/errors';
 import { msg } from '@/i18n';
-import type { ConnectionResolver, ResolvedConnection } from '../ports';
+import type { ConnectionResolver, ResolvedConnection } from '@/application/ports';
 
 export interface KnownConnection {
   profile: ConnectionProfile;
@@ -9,7 +9,7 @@ export interface KnownConnection {
 }
 
 /**
- * Resolve conexões de uma lista fixa (hoje, só a do `.env`).
+ * Resolve conexões de uma lista fixa (apoio de testes; em produção quem resolve é o `ConnectionService`).
  * As proteções efetivas somam as globais às da conexão (`effectiveAccess`).
  */
 export class StaticConnectionResolver implements ConnectionResolver {

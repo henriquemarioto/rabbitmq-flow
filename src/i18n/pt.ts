@@ -52,6 +52,18 @@ export const pt: Dictionary = {
   'connection.notFound': 'Conexão não encontrada',
   'connection.activateFailed': 'Não foi possível ativar a conexão: {reason}',
   'vault.locked': 'As conexões salvas não podem ser lidas com a chave atual (CONNECTIONS_ENCRYPTION_KEY mudou?). Nada foi sobrescrito.',
+  'connection.envReadOnly': 'A conexão do ambiente (.env) é definida pela configuração do servidor e não pode ser alterada aqui.',
+  'connection.managementDisabled': 'O gerenciamento de conexões está desativado neste servidor (ALLOW_CONNECTION_MANAGEMENT=false).',
+  'connection.passwordRequired': 'Digite a senha de novo: a senha salva só é enviada para o endereço onde foi salva.',
+  'connection.testIncomplete': 'Preencha host, porta, usuário, senha e URL da Management API primeiro.',
+  'connection.vhostsFailed': 'Não foi possível listar os virtual hosts: {reason}',
+  'vault.keyGenerated': 'A chave de criptografia das conexões foi gerada em DATA_DIR/connections.key. Em servidores, defina CONNECTIONS_ENCRYPTION_KEY.',
+  'validation.pem': 'Cole um certificado PEM (-----BEGIN CERTIFICATE-----)',
+  'validation.host': 'Informe só o nome do host ou o endereço IP (sem esquema, porta, usuário ou caminho)',
+  'validation.urlCredentials': 'Não coloque usuário nem senha na URL',
+  'validation.managementUrl': 'Informe uma URL http:// ou https:// sem query nem fragmento',
+  'validation.connectionId': 'Id de conexão inválido',
+  'validation.patterns': 'No máximo 50 padrões de até 255 caracteres cada',
 
   // ---------------------------------------------------------------- log de eventos
   'event.amqpLost': 'Conexão AMQP perdida, reconectando...',

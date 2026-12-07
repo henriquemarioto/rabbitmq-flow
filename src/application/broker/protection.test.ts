@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessSettings } from '@/domain/access';
+import { effectiveAccess } from '@/domain/connections';
 import { isAppError } from '@/domain/shared/errors';
 import { FakeBrokerAdmin } from '@/test/fake-broker-admin';
 import { fakeBus, MemoryEventLog } from '@/test/fakes';
@@ -123,5 +124,44 @@ describe('proteções do broker', () => {
     registry.add('queue', 'fresh', 10);
     guard.prune('queue', new Set(), 5);
     expect(registry.list('queue')).toEqual(['fresh']);
+  });
+});
+
+describe('modo leitura por conexão', () => {
+  const noGlobal = { readOnly: false, allowUnmanagedWrites: false, protectedPatterns: [] };
+  const writable = { readOnly: false, allowUnmanagedWrites: true, protectedPatterns: [] };
+
+  // Cada operação de escrita do broker; todas devem ser barradas antes de tocar no broker.
+  const operations = {
+    'criar fila': (s: ReturnType<typeof setup>) => s.queues.create(defaultQueueSpec('demo')),
+    'apagar fila': (s: ReturnType<typeof setup>) => s.queues.delete('orders', 'orders'),
+    'esvaziar fila': (s: ReturnType<typeof setup>) => s.queues.purge('orders', 'orders'),
+    'criar exchange': (s: ReturnType<typeof setup>) =>
+      s.exchanges.create({ name: 'demo.x', type: 'fanout', durable: true, autoDelete: false, internal: false, alternateExchange: null }),
+    'apagar exchange': (s: ReturnType<typeof setup>) => s.exchanges.delete('events', 'events'),
+    'criar binding': (s: ReturnType<typeof setup>) =>
+      s.bindings.create({ source: 'events', destination: 'orders', destinationType: 'queue', routingKey: '', arguments: {} }),
+    publicar: (s: ReturnType<typeof setup>) =>
+      s.publisher.publish({ exchange: '', routingKey: 'orders', payload: '', headers: {}, persistent: true, priority: null, expiration: null }, 't'),
+    reset: (s: ReturnType<typeof setup>) => s.reset.execute(),
+  };
+
+  it.each(Object.entries(operations))('readOnly da conexão bloqueia "%s" como o READ_ONLY global', async (_name, run) => {
+    const fromConnection = setup(effectiveAccess(noGlobal, { ...writable, readOnly: true }), { queue: ['orders'], exchange: ['events'] });
+    const fromGlobal = setup(effectiveAccess({ ...noGlobal, readOnly: true }, writable), { queue: ['orders'], exchange: ['events'] });
+    expect(await errorCode(run(fromConnection))).toBe('FORBIDDEN');
+    expect(await errorCode(run(fromGlobal))).toBe('FORBIDDEN');
+    for (const { admin, bus } of [fromConnection, fromGlobal]) {
+      expect(admin.deleted).toEqual([]);
+      expect(admin.purged).toEqual([]);
+      expect(bus.published).toEqual([]);
+    }
+  });
+
+  it('READ_ONLY do servidor vence uma conexão com readOnly:false', async () => {
+    const access = effectiveAccess({ ...noGlobal, readOnly: true }, { ...writable, readOnly: false });
+    expect(access).toMatchObject({ readOnly: true, readOnlySource: 'global' });
+    const { queues } = setup(access);
+    expect(await errorCode(queues.create(defaultQueueSpec('demo')))).toBe('FORBIDDEN');
   });
 });

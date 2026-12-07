@@ -50,6 +50,18 @@ export const en = {
   'connection.notFound': 'Connection not found',
   'connection.activateFailed': 'Could not activate the connection: {reason}',
   'vault.locked': 'Saved connections cannot be read with the current key (CONNECTIONS_ENCRYPTION_KEY changed?). Nothing was overwritten.',
+  'connection.envReadOnly': 'The environment (.env) connection is defined by the server configuration and cannot be changed here.',
+  'connection.managementDisabled': 'Managing connections is disabled on this server (ALLOW_CONNECTION_MANAGEMENT=false).',
+  'connection.passwordRequired': 'Enter the password again: the saved password is only sent to the address where it was saved.',
+  'connection.testIncomplete': 'Fill in host, port, username, password and Management URL first.',
+  'connection.vhostsFailed': 'Could not list the virtual hosts: {reason}',
+  'vault.keyGenerated': 'The connections encryption key was generated in DATA_DIR/connections.key. On servers, set CONNECTIONS_ENCRYPTION_KEY instead.',
+  'validation.pem': 'Paste a PEM certificate (-----BEGIN CERTIFICATE-----)',
+  'validation.host': 'Enter only a host name or IP address (no scheme, port, user or path)',
+  'validation.urlCredentials': 'Do not put a username or password in the URL',
+  'validation.managementUrl': 'Enter an http:// or https:// URL without query or fragment',
+  'validation.connectionId': 'Invalid connection id',
+  'validation.patterns': 'At most 50 patterns of up to 255 characters each',
 
   // ---------------------------------------------------------------- log de eventos
   'event.amqpLost': 'AMQP connection lost, reconnecting...',

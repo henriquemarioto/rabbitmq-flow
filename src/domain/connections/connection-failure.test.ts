@@ -12,6 +12,7 @@ describe('classifyAmqpError', () => {
     [{ message: 'Handshake terminated by server: 403 (ACCESS-REFUSED) with message "ACCESS_REFUSED - Login was refused"' }, 'authFailed'],
     [{ code: 403, message: 'refused' }, 'authFailed'],
     [{ message: 'Handshake terminated by server: 530 (NOT-ALLOWED) with message "NOT_ALLOWED - vhost x not found"' }, 'vhostNotFound'],
+    [{ message: 'Expected ConnectionOpenOk; got <ConnectionClose channel:0>' }, 'vhostNotFound'],
     [{ code: 'DEPTH_ZERO_SELF_SIGNED_CERT', message: 'self-signed certificate' }, 'tlsError'],
     [{ code: 'ERR_TLS_CERT_ALTNAME_INVALID', message: "Hostname/IP does not match certificate's altnames" }, 'tlsError'],
     [{ code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', message: 'unable to verify the first certificate' }, 'tlsError'],

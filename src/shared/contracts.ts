@@ -5,7 +5,16 @@
 import type { AccessSettings, Session } from '@/domain/access';
 import type { Message } from '@/i18n';
 import type { Binding, BrokerOverview, ClientApp, Exchange, PeekedMessage, Queue } from '@/domain/broker';
-import type { ActiveConnectionInfo } from '@/domain/connections';
+import type {
+  ActiveConnectionInfo,
+  AmqpScheme,
+  CheckResult,
+  ConnectionSettings,
+  ConnectionSource,
+  ConnectionTestResult,
+  Environment,
+  ManagementCheckResult,
+} from '@/domain/connections';
 import type { AppEvent } from '@/domain/events/app-event';
 import type { Layout } from '@/domain/layout';
 import type { Consumer, Producer } from '@/domain/simulation';
@@ -79,6 +88,50 @@ export interface Readiness {
   connection: boolean;
 }
 
+// ------------------------------------------------------------------ conexões
+
+/**
+ * Conexão como a tela inicial a vê. Senhas e o PEM da CA nunca saem do servidor:
+ * só `hasPassword` e `tls.hasCa`.
+ */
+export interface ConnectionSummary {
+  id: string;
+  /** Nome dado pelo usuário (não traduzido). */
+  name: string;
+  source: ConnectionSource;
+  /** Pode ser editada e apagada pela interface (conexões do cofre, com gerenciamento liberado). */
+  editable: boolean;
+  environment: Environment;
+  scheme: AmqpScheme;
+  host: string;
+  port: number;
+  vhost: string;
+  username: string;
+  managementUrl: string;
+  tls: { hasCa: boolean; skipVerify: boolean };
+  settings: ConnectionSettings;
+  /** Proteção efetiva ao ativar (o READ_ONLY do servidor vence a configuração da conexão). */
+  effective: { readOnly: boolean; readOnlySource: 'global' | 'connection' | null };
+  hasPassword: boolean;
+  /** ISO 8601; `null` = nunca usada. */
+  lastUsedAt: string | null;
+  active: boolean;
+}
+
+export interface ConnectionsPage {
+  /** A do `.env` primeiro; depois as salvas, das usadas mais recentemente. */
+  connections: ConnectionSummary[];
+  activeId: string | null;
+  activeVhost: string | null;
+  vault: { state: 'ok' | 'empty' | 'locked'; keySource: 'env' | 'file' };
+  /** ALLOW_CONNECTION_MANAGEMENT: criar, editar, apagar e testar conexões. */
+  managementAllowed: boolean;
+}
+
+export interface VhostList {
+  vhosts: string[];
+}
+
 /** Códigos de erro que a interface trata de forma específica. */
 export type ApiErrorCode = 'NO_CONNECTION';
 
@@ -88,4 +141,5 @@ export interface ApiErrorBody {
   code?: ApiErrorCode;
 }
 
+export type { CheckResult, ConnectionTestResult, ManagementCheckResult };
 export type { AccessSettings, ActiveConnectionInfo, AppEvent, Binding, BrokerOverview, Exchange, PeekedMessage, Queue };

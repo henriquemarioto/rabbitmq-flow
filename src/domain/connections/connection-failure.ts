@@ -34,7 +34,8 @@ export function classifyAmqpError(error: { code?: string | number; message: stri
   if (NETWORK_CODES.has(code)) return 'unreachable';
   if (code === 'ETIMEDOUT' || /timeout|timed out/i.test(message)) return 'timeout';
   if (code === '403' || /ACCESS[-_]REFUSED|\b403\b/i.test(message)) return 'authFailed';
-  if (code === '530' || /NOT[-_]ALLOWED|\b530\b|vhost/i.test(message)) return 'vhostNotFound';
+  // O amqplib às vezes só diz que o broker fechou no `connection.open`, o passo que escolhe o vhost.
+  if (code === '530' || /NOT[-_]ALLOWED|\b530\b|vhost|Expected ConnectionOpenOk/i.test(message)) return 'vhostNotFound';
   if (/CERT_|SSL|ERR_TLS|self[- ]signed|UNABLE_TO_VERIFY/i.test(`${code} ${message}`)) return 'tlsError';
   return 'unknown';
 }

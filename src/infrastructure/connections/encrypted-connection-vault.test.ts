@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EncryptedConnectionVault, type StoredConnection } from './encrypted-connection-vault';
+import type { StoredConnection } from '@/application/ports';
+import { EncryptedConnectionVault } from './encrypted-connection-vault';
 
 let dir: string;
 let file: string;
@@ -75,6 +76,12 @@ describe('EncryptedConnectionVault', () => {
     expect(() => locked.save(connection({ id: 'c3' }))).toThrow(/cannot be read/);
     expect(() => locked.delete('c1')).toThrow(/cannot be read/);
     expect(fs.readFileSync(file).equals(before)).toBe(true);
+  });
+
+  it('recusa o id reservado "env"', () => {
+    const vault = new EncryptedConnectionVault(file, key);
+    expect(() => vault.save(connection({ id: 'env' }))).toThrow();
+    expect(fs.existsSync(file)).toBe(false);
   });
 
   it('arquivo corrompido também tranca', () => {

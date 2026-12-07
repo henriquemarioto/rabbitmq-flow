@@ -1,9 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { VaultKeySource } from '@/application/ports';
 import { VAULT_KEY_BYTES } from './vault-cipher';
-
-export type VaultKeySource = 'env' | 'file';
 
 export interface VaultKey {
   key: Buffer;
@@ -34,14 +33,48 @@ export function resolveVaultKey(envKey: Buffer | null, dataDir: string): VaultKe
   }
   const file = path.join(dataDir, VAULT_KEY_FILE);
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  try {
-    fs.writeFileSync(file, `${randomBytes(VAULT_KEY_BYTES).toString('base64')}\n`, { mode: 0o600, flag: 'wx' });
-    console.warn(`Generated a connections encryption key at ${file}`);
-  } catch (error) {
-    // Já existe (inclusive criada por outro processo ao mesmo tempo): usamos a existente.
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-  }
+  if (createKeyFile(file)) console.warn(`Generated a connections encryption key at ${file}`);
   return { key: readKeyFile(file), source: 'file' };
+}
+
+/**
+ * Cria o arquivo da chave sem nunca deixá-lo vazio ou pela metade: grava num temporário exclusivo
+ * (0600), faz `fsync` e publica com `link` (atômico e falha com EEXIST se a chave já existir,
+ * inclusive criada por outro processo ao mesmo tempo). Devolve `false` quando já existia.
+ */
+function createKeyFile(file: string): boolean {
+  if (fs.existsSync(file)) return false;
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    const fd = fs.openSync(tmp, 'wx', 0o600);
+    try {
+      fs.writeFileSync(fd, `${randomBytes(VAULT_KEY_BYTES).toString('base64')}\n`);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    try {
+      fs.linkSync(tmp, file);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+      throw error;
+    }
+    fsyncDir(path.dirname(file));
+    return true;
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+/** Garante que a nova entrada do diretório sobreviva a uma queda de energia (sem efeito no Windows). */
+function fsyncDir(dir: string): void {
+  if (process.platform === 'win32') return;
+  const fd = fs.openSync(dir, 'r');
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 function readKeyFile(file: string): Buffer {

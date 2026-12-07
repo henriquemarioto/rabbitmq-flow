@@ -1,13 +1,19 @@
 import 'server-only';
+import fs from 'node:fs';
 import path from 'node:path';
 import { ActiveConnectionManager } from '@/application/connections/active-connection-manager';
-import { StaticConnectionResolver } from '@/application/connections/static-connection-resolver';
-import type { AppStateRepository, AuditLog, ConnectionResolver } from '@/application/ports';
+import { ConnectionService } from '@/application/connections/connection-service';
+import type { AppStateRepository, AuditLog, VaultKeySource } from '@/application/ports';
 import { JsonAuditLog } from '@/infrastructure/audit/json-audit-log';
 import { loadConfig, type AppConfig } from '@/infrastructure/config/env';
 import { AppStateFile } from '@/infrastructure/connections/app-state-file';
+import { EncryptedConnectionVault } from '@/infrastructure/connections/encrypted-connection-vault';
+import { resolveVaultKey } from '@/infrastructure/connections/vault-key';
 import { migrateLegacyState } from '@/infrastructure/persistence/state-migration';
-import { systemClock } from '@/infrastructure/system/system';
+import { connectionStateDir } from '@/infrastructure/persistence/state-paths';
+import { createConnectionProbe } from '@/infrastructure/rabbitmq/amqp-connection-probe';
+import { ManagementProbe } from '@/infrastructure/rabbitmq/management-probe';
+import { shortIdGenerator, systemClock } from '@/infrastructure/system/system';
 import { createSessionFactory } from './session-factory';
 
 /**
@@ -19,7 +25,10 @@ export interface Container {
   audit: AuditLog;
   appState: AppStateRepository;
   active: ActiveConnectionManager;
-  resolver: ConnectionResolver;
+  /** Conexões salvas e a do `.env`: listar, criar, editar, testar, ativar. */
+  connections: ConnectionService;
+  /** `file` = chave do cofre gerada em `DATA_DIR/connections.key` (o app avisa). */
+  vaultKeySource: VaultKeySource;
   /** Restauração da conexão ativa no boot; as rotas aguardam antes de procurar a sessão. */
   ready: Promise<void>;
   /** Descarta a sessão ativa (grava o estado, fecha o AMQP) e aguarda a auditoria pendente. */
@@ -36,13 +45,28 @@ function createContainer(): Container {
 
   const audit = new JsonAuditLog(config.auditLogFile);
   const appState = new AppStateFile(path.join(config.dataDir, 'app-state.json'));
-  const resolver = new StaticConnectionResolver(config.envConnection ? [config.envConnection] : [], config.globalAccess);
-  const active = new ActiveConnectionManager({
+  const vaultKey = resolveVaultKey(config.vaultKey, config.dataDir);
+  const vault = new EncryptedConnectionVault(path.join(config.dataDir, 'connections.vault.json'), vaultKey);
+
+  // O gerenciador e o serviço dependem um do outro: o resolver é chamado só depois de ambos existirem.
+  const active: ActiveConnectionManager = new ActiveConnectionManager({
     factory: createSessionFactory(config),
-    resolver,
+    resolver: { resolve: (id, vhost) => connections.resolve(id, vhost) },
     appState,
     clock: systemClock,
     fallbackId: config.envConnection?.profile.id ?? null,
+  });
+  const connections = new ConnectionService({
+    vault,
+    envConnection: config.envConnection,
+    globalAccess: config.globalAccess,
+    appState,
+    probe: createConnectionProbe(new ManagementProbe()),
+    ids: shortIdGenerator,
+    clock: systemClock,
+    allowManagement: config.allowConnectionManagement,
+    active,
+    deleteState: (id) => fs.rmSync(connectionStateDir(config.dataDir, id), { recursive: true, force: true }),
   });
 
   const shutdown = async () => {
@@ -50,7 +74,17 @@ function createContainer(): Container {
     await audit.flush();
   };
 
-  return { config, audit, appState, active, resolver, ready: active.restore(), shutdown, flushState: () => active.flush() };
+  return {
+    config,
+    audit,
+    appState,
+    active,
+    connections,
+    vaultKeySource: vaultKey.source,
+    ready: active.restore(),
+    shutdown,
+    flushState: () => active.flush(),
+  };
 }
 
 /**

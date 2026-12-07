@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { consumerPatchSchema, createQueueSchema, producerPatchSchema, publishToQueueSchema } from './schemas';
+import {
+  activateSchema,
+  connectionCreateSchema,
+  connectionIdParam,
+  connectionPatchSchema,
+  consumerPatchSchema,
+  createQueueSchema,
+  producerPatchSchema,
+  publishToQueueSchema,
+} from './schemas';
 
 describe('API schemas', () => {
   it('PATCH de producer não sobrescreve campos ausentes', () => {
@@ -35,5 +44,61 @@ describe('API schemas', () => {
   it('publicação limita a quantidade', () => {
     expect(publishToQueueSchema.parse({ payload: 'x' })).toMatchObject({ count: 1, priority: null, persistent: true });
     expect(() => publishToQueueSchema.parse({ count: 5000 })).toThrow();
+  });
+});
+
+describe('schemas de conexão', () => {
+  const valid = { name: 'Orders', host: 'mq.example.com', port: '5672', username: 'app', password: 'pw', managementUrl: 'http://mq.example.com:15672/' };
+  const fails = (value: unknown) => !connectionCreateSchema.safeParse(value).success;
+
+  it('aceita o básico e aplica padrões', () => {
+    expect(connectionCreateSchema.parse(valid)).toMatchObject({
+      scheme: 'amqp',
+      port: 5672,
+      vhost: '/',
+      environment: 'dev',
+      managementUrl: 'http://mq.example.com:15672',
+      tls: { caPem: null, skipVerify: false },
+    });
+    expect(connectionCreateSchema.parse({ ...valid, host: '[::1]' }).host).toBe('[::1]');
+  });
+
+  it('host só aceita nome ou IP (sem injeção de usuário, caminho ou porta)', () => {
+    for (const host of ['a/b', 'a@b', 'a:5672', 'a?b', 'a#b', 'a b', '', 'x'.repeat(254)]) expect(fails({ ...valid, host }), host).toBe(true);
+  });
+
+  it('Management URL: só http(s), sem credenciais, query nem fragmento', () => {
+    for (const managementUrl of ['http://u:p@mq:15672', 'http://u@mq:15672', 'ftp://mq', 'javascript:alert(1)', 'http://mq:15672/?x=1', 'http://mq:15672/#a', `http://mq/${'a'.repeat(2050)}`]) {
+      expect(fails({ ...valid, managementUrl }), managementUrl).toBe(true);
+    }
+  });
+
+  it('limites: porta, vhost, senha, PEM e padrões', () => {
+    expect(fails({ ...valid, port: 0 })).toBe(true);
+    expect(fails({ ...valid, port: 65_536 })).toBe(true);
+    expect(fails({ ...valid, vhost: 'v'.repeat(256) })).toBe(true);
+    expect(fails({ ...valid, password: '' })).toBe(true);
+    expect(fails({ ...valid, password: 'p'.repeat(1025) })).toBe(true);
+    const pem = `-----BEGIN CERTIFICATE-----\n${'A'.repeat(65_536)}`;
+    expect(fails({ ...valid, tls: { caPem: pem } })).toBe(true);
+    expect(fails({ ...valid, tls: { caPem: 'not a cert' } })).toBe(true);
+    expect(fails({ ...valid, protectedPatterns: Array.from({ length: 51 }, (_, i) => `p${i}`).join(',') })).toBe(true);
+    expect(connectionCreateSchema.parse({ ...valid, protectedPatterns: 'a, b.*' }).protectedPatterns).toEqual(['a', 'b.*']);
+  });
+
+  it('id fora do padrão é recusado', () => {
+    for (const id of ['../x', 'a/b', '', 'x'.repeat(65), 'a b']) expect(connectionIdParam.safeParse({ id }).success, id).toBe(false);
+    expect(connectionIdParam.safeParse({ id: 'c1a2_b-3' }).success).toBe(true);
+  });
+
+  it('PATCH: ausente fica ausente; CA vazia vira null (remover)', () => {
+    expect(connectionPatchSchema.parse({ name: 'x' })).toEqual({ name: 'x' });
+    expect(connectionPatchSchema.parse({ tls: { caPem: '' } })).toEqual({ tls: { caPem: null } });
+    expect(connectionPatchSchema.parse({ tls: {} })).toEqual({ tls: {} });
+  });
+
+  it('ativação limita o vhost', () => {
+    expect(activateSchema.parse({})).toEqual({});
+    expect(activateSchema.safeParse({ vhost: 'v'.repeat(256) }).success).toBe(false);
   });
 });

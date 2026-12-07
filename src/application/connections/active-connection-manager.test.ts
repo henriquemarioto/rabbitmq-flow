@@ -3,7 +3,7 @@ import type { ActiveTarget, AppState, AppStateRepository } from '@/application/p
 import type { ConnectionProfile } from '@/domain/connections';
 import { FakeSessionFactory } from '@/test/fakes';
 import { ActiveConnectionManager } from './active-connection-manager';
-import { StaticConnectionResolver } from './static-connection-resolver';
+import { StaticConnectionResolver } from '@/test/static-connection-resolver';
 
 class MemoryAppState implements AppStateRepository {
   state: AppState = { version: 1, active: null, lastUsed: {}, lastVhost: {} };

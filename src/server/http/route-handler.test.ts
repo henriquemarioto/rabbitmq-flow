@@ -138,6 +138,20 @@ describe('appRoute()', () => {
     expect(audit).toEqual([expect.objectContaining({ outcome: 'ok', connection: 'c1', vhost: 'orders' })]);
   });
 
+  it('a auditoria de "testar conexão" tem só o caminho, nunca o corpo', async () => {
+    const body = JSON.stringify({ host: 'mq', username: 'app', password: 'S3cr3t!pw' });
+    const post = new Request('http://localhost/api/connections/test?x=S3cr3t!pw', {
+      method: 'POST',
+      body,
+      headers: { [SESSION_USER_HEADER]: 'alice', [SESSION_ROLE_HEADER]: 'admin' },
+    });
+    const response = await appRoute(async ({ request }) => ({ received: Object.keys((await request.json()) as object).length }))(post);
+    expect(response.status).toBe(200);
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.path).toBe('/api/connections/test');
+    expect(JSON.stringify(audit)).not.toContain('S3cr3t!pw');
+  });
+
   it('o log de um erro 500 não mostra senhas de URLs', async () => {
     const logged: string[] = [];
     const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void logged.push(args.map(String).join(' ')));

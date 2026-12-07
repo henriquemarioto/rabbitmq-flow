@@ -36,6 +36,28 @@ describe('resolveVaultKey', () => {
     expect(fs.statSync(path.join(dir, VAULT_KEY_FILE)).mode & 0o777).toBe(0o600);
   });
 
+  it('nunca sobrescreve uma chave existente nem deixa temporários', () => {
+    const existing = Buffer.alloc(32, 3);
+    fs.writeFileSync(path.join(dir, VAULT_KEY_FILE), existing.toString('base64'), { mode: 0o600 });
+    expect(resolveVaultKey(null, dir).key.equals(existing)).toBe(true);
+    resolveVaultKey(null, path.join(dir, 'novo'));
+    expect(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    expect(fs.readdirSync(path.join(dir, 'novo'))).toEqual([VAULT_KEY_FILE]);
+  });
+
+  it('corrida: link com EEXIST usa a chave criada pelo outro processo', () => {
+    const winner = Buffer.alloc(32, 5);
+    const file = path.join(dir, VAULT_KEY_FILE);
+    const link = fs.linkSync;
+    // Simula outro processo criando a chave entre a checagem e o link.
+    vi.spyOn(fs, 'linkSync').mockImplementation((from, to) => {
+      fs.writeFileSync(file, winner.toString('base64'), { mode: 0o600 });
+      link(from, to);
+    });
+    expect(resolveVaultKey(null, dir).key.equals(winner)).toBe(true);
+    expect(fs.readdirSync(dir)).toEqual([VAULT_KEY_FILE]);
+  });
+
   it('recusa arquivo com 31 bytes', () => {
     fs.writeFileSync(path.join(dir, VAULT_KEY_FILE), Buffer.alloc(31, 1).toString('base64'), { mode: 0o600 });
     expect(() => resolveVaultKey(null, dir)).toThrow(/32-byte/);

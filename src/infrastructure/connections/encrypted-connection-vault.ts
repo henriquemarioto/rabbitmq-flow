@@ -1,39 +1,17 @@
 import fs from 'node:fs';
 import { z } from 'zod';
-import { AMQP_SCHEMES, CONNECTION_ID_PATTERN, ENVIRONMENTS, type ConnectionProfile, type ConnectionSecret } from '@/domain/connections';
+import type { ConnectionVault, StoredConnection, VaultLockReason, VaultStatus } from '@/application/ports';
+import { AMQP_SCHEMES, CONNECTION_ID_PATTERN, ENV_CONNECTION_ID, ENVIRONMENTS } from '@/domain/connections';
 import { AppError } from '@/domain/shared/errors';
 import { msg } from '@/i18n';
 import { writeFileAtomic } from '../persistence/atomic-write';
-import { decryptVault, encryptVault, VaultError, type VaultErrorReason } from './vault-cipher';
-import type { VaultKey, VaultKeySource } from './vault-key';
-
-/** Conexão salva, com os segredos (só existe no servidor). */
-export type StoredConnection = ConnectionProfile & { secret: ConnectionSecret };
-
-export type VaultState = 'ok' | 'empty' | 'locked';
-
-export interface VaultStatus {
-  state: VaultState;
-  keySource: VaultKeySource;
-  /** Por que o cofre está trancado (`unreadable` = arquivo ilegível ou JSON inválido). */
-  reason?: VaultErrorReason | 'unreadable';
-}
-
-/**
- * Port do cofre. Fica aqui por enquanto; passa para `application/ports/connections.ts`
- * quando o serviço de conexões for criado.
- */
-export interface ConnectionVault {
-  status(): VaultStatus;
-  list(): StoredConnection[];
-  find(id: string): StoredConnection | undefined;
-  save(connection: StoredConnection): void;
-  delete(id: string): void;
-}
+import { decryptVault, encryptVault, VaultError } from './vault-cipher';
+import type { VaultKey } from './vault-key';
 
 // Esquema tolerante: campos novos ganham padrão, mas tipos errados trancam o cofre (nunca descartamos dados).
 const storedSchema = z.object({
-  id: z.string().regex(CONNECTION_ID_PATTERN),
+  // `env` é reservado para a conexão do `.env`: nunca pode existir no cofre.
+  id: z.string().regex(CONNECTION_ID_PATTERN).refine((id) => id !== ENV_CONNECTION_ID),
   name: z.string(),
   environment: z.enum(ENVIRONMENTS).default('dev'),
   source: z.literal('vault').default('vault'),
@@ -56,7 +34,7 @@ const storedSchema = z.object({
 });
 const plaintextSchema = z.object({ connections: z.array(storedSchema) });
 
-type Loaded = { state: 'ok'; connections: StoredConnection[] } | { state: 'locked'; reason: VaultStatus['reason'] };
+type Loaded = { state: 'ok'; connections: StoredConnection[] } | { state: 'locked'; reason: VaultLockReason };
 
 /**
  * Conexões salvas em `DATA_DIR/connections.vault.json`, cifradas (ADR-0011).
@@ -136,7 +114,7 @@ export class EncryptedConnectionVault implements ConnectionVault {
     }
   }
 
-  private locked(reason: NonNullable<VaultStatus['reason']>): Loaded {
+  private locked(reason: VaultLockReason): Loaded {
     console.error(`Connection vault ${this.file} is locked (${reason}); it will not be overwritten`);
     return { state: 'locked', reason };
   }
