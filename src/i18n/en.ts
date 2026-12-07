@@ -8,6 +8,7 @@ export const en = {
   'auth.required': 'Authentication required',
   'auth.csrf': 'Request refused: send the header "{header}: {value}"',
   'access.readOnly': 'The dashboard is in read-only mode (READ_ONLY=true).',
+  'access.readOnlyConnection': 'This connection is read-only (enabled in its settings).',
   'access.systemExchangeModify': 'The exchange "{name}" is a system exchange and cannot be changed by this app (ALLOW_UNMANAGED_WRITES=false).',
   'access.systemExchangeDelete': 'The exchange "{name}" is a system exchange and cannot be deleted.',
   'access.protectedQueue': 'The queue "{name}" is protected by PROTECTED_RESOURCES.',
@@ -29,6 +30,21 @@ export const en = {
   'management.forbidden': 'The Management API user is not allowed to perform this operation. RabbitMQ: {reason}',
   'management.notFound': 'RabbitMQ: {reason}',
   'management.error': 'RabbitMQ: {reason}',
+
+  // ---------------------------------------------------------------- conexões
+  'connectionUrl.invalid': 'Invalid connection URL',
+  'connectionUrl.scheme': 'The URL must start with amqp:// or amqps://',
+  'connectionUrl.noHost': 'The URL has no host',
+  'environment.dev': 'Development',
+  'environment.staging': 'Staging',
+  'environment.prod': 'Production',
+  'connectionFailure.authFailed': 'RabbitMQ rejected the username or password',
+  'connectionFailure.vhostNotFound': 'The virtual host does not exist or the user has no access to it',
+  'connectionFailure.missingMonitoringTag': "The user lacks the 'monitoring' tag: applications, health and node data will be limited",
+  'connectionFailure.tlsError': 'TLS failed: check the CA certificate, the host name and the port',
+  'connectionFailure.unreachable': 'Could not reach the host: check the address, the port and the network',
+  'connectionFailure.timeout': 'The broker did not answer in time',
+  'connectionFailure.unknown': 'The connection failed for an unknown reason',
 
   // ---------------------------------------------------------------- log de eventos
   'event.amqpLost': 'AMQP connection lost, reconnecting...',

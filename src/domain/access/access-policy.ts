@@ -14,9 +14,16 @@ import { matchesAnyGlob, parsePatternList } from '../shared/patterns';
  */
 export interface AccessSettings {
   readOnly: boolean;
+  /**
+   * Quem ligou o modo leitura: o servidor (READ_ONLY) ou a conexão ativa.
+   * Ausente equivale a `'global'` (único caso antes das conexões salvas).
+   */
+  readOnlySource?: ReadOnlySource;
   allowUnmanagedWrites: boolean;
   protectedPatterns: readonly string[];
 }
+
+export type ReadOnlySource = 'global' | 'connection' | null;
 
 export const RESOURCE_KINDS = ['exchange', 'queue'] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
@@ -39,7 +46,8 @@ export { parsePatternList };
 
 /** Motivo pelo qual o app está todo em modo leitura, ou `null`. */
 export function readOnlyDenial(settings: AccessSettings): Message | null {
-  return settings.readOnly ? msg('access.readOnly') : null;
+  if (!settings.readOnly) return null;
+  return settings.readOnlySource === 'connection' ? msg('access.readOnlyConnection') : msg('access.readOnly');
 }
 
 /** Motivo pelo qual o recurso não pode ser alterado, ou `null` se pode. */

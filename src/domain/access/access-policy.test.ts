@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { format, type Message } from '@/i18n';
-import { DEFAULT_ACCESS, deleteDenial, isProtectedName, modifyDenial, parsePatternList, type AccessSettings } from './access-policy';
+import { DEFAULT_ACCESS, deleteDenial, isProtectedName, modifyDenial, parsePatternList, readOnlyDenial, type AccessSettings } from './access-policy';
 
 const text = (m: Message | null) => (m ? format('en', m) : null);
 const settings = (overrides: Partial<AccessSettings> = {}): AccessSettings => ({ ...DEFAULT_ACCESS, ...overrides });
@@ -17,6 +17,13 @@ describe('access policy', () => {
 
   it('modo somente leitura bloqueia tudo', () => {
     expect(text(modifyDenial(settings({ readOnly: true }), { kind: 'queue', name: 'demo', managed: true }))).toMatch(/read-only/);
+  });
+
+  it('mensagem do modo leitura indica a origem', () => {
+    const ref = { kind: 'queue', name: 'demo', managed: true } as const;
+    expect(text(modifyDenial(settings({ readOnly: true, readOnlySource: 'global' }), ref))).toMatch(/READ_ONLY=true/);
+    expect(text(modifyDenial(settings({ readOnly: true, readOnlySource: 'connection' }), ref))).toMatch(/connection is read-only/);
+    expect(text(readOnlyDenial(settings({ readOnly: false, readOnlySource: null })))).toBeNull();
   });
 
   it('padrões protegidos vencem até ALLOW_UNMANAGED_WRITES', () => {
