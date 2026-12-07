@@ -131,10 +131,30 @@ describe('ConnectionService', () => {
   it('CA: null remove, ausente mantém', async () => {
     const service = build();
     const { id } = service.create(input({ tls: { caPem: CA } }));
-    await service.update(id, connectionPatchSchema.parse({ tls: { skipVerify: true } }));
+    await service.update(id, connectionPatchSchema.parse({ tls: { skipVerify: true }, password: 'pw2' }));
     expect(vault.items.get(id)?.tls).toEqual({ caPem: CA, skipVerify: true });
     await service.update(id, connectionPatchSchema.parse({ tls: { caPem: null } }));
     expect(vault.items.get(id)?.tls).toEqual({ caPem: null, skipVerify: true });
+  });
+
+  it('enfraquecer o TLS (ignorar verificação, CA nova) exige a senha ao editar, testar e listar vhosts', async () => {
+    const service = build();
+    const { id } = service.create(input({ scheme: 'amqps', tls: { caPem: CA } }));
+    const OTHER_CA = CA.replace('MIIB', 'MIIC');
+    for (const tls of [{ skipVerify: true }, { caPem: OTHER_CA }]) {
+      expect(await code(() => service.update(id, connectionPatchSchema.parse({ tls })))).toBe('VALIDATION');
+      expect(await code(() => service.test(connectionTestSchema.parse({ id, tls })))).toBe('VALIDATION');
+      expect(await code(() => service.vhosts(connectionTestSchema.parse({ id, tls })))).toBe('VALIDATION');
+    }
+    expect(vault.items.get(id)?.tls).toEqual({ caPem: CA, skipVerify: false });
+    expect(probe.targets).toHaveLength(0);
+    // Mesmo TLS, ou remover a CA (volta às CAs do sistema): a senha salva continua valendo.
+    await service.update(id, connectionPatchSchema.parse({ tls: { skipVerify: false, caPem: CA } }));
+    await service.update(id, connectionPatchSchema.parse({ tls: { caPem: null } }));
+    expect(vault.items.get(id)?.tls).toEqual({ caPem: null, skipVerify: false });
+    // Com a senha digitada de novo, a mudança é aceita.
+    await service.update(id, connectionPatchSchema.parse({ tls: { skipVerify: true }, password: 'pw2' }));
+    expect(vault.items.get(id)?.tls.skipVerify).toBe(true);
   });
 
   it('a conexão do .env não pode ser editada nem apagada', async () => {

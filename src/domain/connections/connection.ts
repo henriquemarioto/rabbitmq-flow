@@ -93,4 +93,9 @@ export interface ActiveConnectionInfo {
   environment: Environment;
   source: ConnectionSource;
   readOnlySource: 'global' | 'connection' | null;
+  /**
+   * Identificador aleatório desta ativação. Editar a conexão ativa recria a sessão com o mesmo id e vhost;
+   * só o epoch distingue a sessão nova, e escritas de abas que ainda veem a anterior são recusadas.
+   */
+  epoch: string;
 }

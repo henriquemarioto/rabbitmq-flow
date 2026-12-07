@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { AccessGuard } from '@/application/access/access-guard';
 import { BindingService } from '@/application/broker/binding-service';
 import { BrokerReset } from '@/application/broker/broker-reset';
@@ -103,6 +104,7 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
     environment: profile.environment,
     source: profile.source,
     readOnlySource: access.readOnly ? (access.readOnlySource ?? 'global') : null,
+    epoch: randomUUID(),
   };
   // MANAGEMENT_UI_URL descreve o broker do `.env`; conexões salvas apontam para a própria Management API.
   const managementUiUrl = profile.source === 'env' ? globals.managementUiUrl : profile.managementUrl;

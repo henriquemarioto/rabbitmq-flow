@@ -4,7 +4,7 @@ import { ReactFlowProvider, useReactFlow, type OnBeforeDelete } from '@xyflow/re
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setConnectionErrorListener, setViewedConnection } from '@/shared/api/http-client';
-import type { AppEvent } from '@/shared/contracts';
+import type { AppEvent, Topology } from '@/shared/contracts';
 import { useI18n } from '@/i18n/react';
 import { cn, ToastProvider, useToast } from '@/ui';
 import { AccessContext } from '../commands/access-context';
@@ -54,10 +54,20 @@ const FIT_VIEW = { padding: { top: '130px', left: '220px', right: '40px', bottom
 export function Playground() {
   const router = useRouter();
   const [generation, setGeneration] = useState(0);
-  const remount = useCallback(() => setGeneration((n) => n + 1), []);
+  // Troca feita fora desta tela (outra aba, edição da conexão): a tela nova avisa para qual conexão foi.
+  const announce = useRef(false);
+  const remount = useCallback((announceNext: boolean) => {
+    announce.current = announceNext;
+    setGeneration((n) => n + 1);
+  }, []);
+  const consumeAnnouncement = useCallback(() => {
+    const pending = announce.current;
+    announce.current = false;
+    return pending;
+  }, []);
 
   useEffect(() => {
-    setConnectionErrorListener((code) => (code === 'NO_CONNECTION' ? router.replace('/') : remount()));
+    setConnectionErrorListener((code) => (code === 'NO_CONNECTION' ? router.replace('/') : remount(true)));
     return () => {
       setConnectionErrorListener(null);
       setViewedConnection(null);
@@ -68,20 +78,39 @@ export function Playground() {
     <ToastProvider>
       <DialogProvider>
         <ReactFlowProvider>
-          <Workspace key={generation} onConnectionChanged={remount} />
+          <Workspace key={generation} onConnectionChanged={remount} consumeAnnouncement={consumeAnnouncement} />
         </ReactFlowProvider>
       </DialogProvider>
     </ToastProvider>
   );
 }
 
-function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
+interface WorkspaceProps {
+  /** Remonta a área de trabalho; `announce` mostra para qual conexão a tela foi. */
+  onConnectionChanged(announce: boolean): void;
+  /** `true` uma única vez depois de uma troca externa de conexão. */
+  consumeAnnouncement(): boolean;
+}
+
+function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps) {
   const view = useViewFilter();
   const graph = usePlaygroundGraph(view.applied);
   const { topology } = graph;
-  useViewedConnection(topology, onConnectionChanged);
   const notify = useToast();
   const { f, t } = useI18n();
+  const changedElsewhere = useCallback(() => onConnectionChanged(true), [onConnectionChanged]);
+  // Escritas recusadas por troca de conexão remontam a tela: o aviso diz em qual broker ela está agora,
+  // com destaque quando é produção.
+  const announceConnection = useCallback(
+    (bound: Topology) => {
+      if (!consumeAnnouncement()) return;
+      const { name, environment } = bound.settings.connection;
+      const text = t('connection.nowViewing', { name, environment: t(`environment.${environment}`), vhost: bound.settings.vhost });
+      notify(text, environment === 'prod' ? 'error' : 'info');
+    },
+    [consumeAnnouncement, notify, t],
+  );
+  useViewedConnection(topology, changedElsewhere, announceConnection);
   const access = useMemo(() => buildAccess(topology, f), [topology, f]);
   const { fitView, getNode, getNodes } = useReactFlow<PlaygroundNode, FlowEdge>();
 
@@ -165,9 +194,9 @@ function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
             busy={busy}
             readOnly={access.readOnly}
             onFitView={fit}
-            onVhostSwitched={(vhost) => {
-              if (topology) setViewedConnection({ id: topology.settings.connection.id, vhost });
-              onConnectionChanged();
+            onVhostSwitched={(vhost, connection) => {
+              setViewedConnection({ id: connection.id, vhost, epoch: connection.epoch });
+              onConnectionChanged(false);
             }}
             alerts={alerts}
             onFocusNode={focusNode}

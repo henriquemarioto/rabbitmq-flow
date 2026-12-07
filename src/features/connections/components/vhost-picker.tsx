@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useI18n } from '@/i18n/react';
+import type { ActiveConnectionInfo } from '@/shared/contracts';
 import { Select, useToast } from '@/ui';
 import { connectionsApi } from '../api/connections-api';
 import styles from './connections.module.css';
@@ -11,8 +12,8 @@ interface VhostPickerProps {
   vhost: string;
   /** Leitores não trocam de vhost (a troca reativa a conexão do processo inteiro). */
   disabled: boolean;
-  /** Chamado depois que o servidor ativou o vhost novo. */
-  onSwitched(vhost: string): void;
+  /** Chamado depois que o servidor ativou o vhost novo (com a sessão criada para ele). */
+  onSwitched(vhost: string, connection: ActiveConnectionInfo): void;
 }
 
 /** Troca o vhost da conexão ativa (reativa a mesma conexão com outro vhost). */
@@ -38,9 +39,9 @@ export function VhostPicker({ connectionId, vhost, disabled, onSwitched }: Vhost
     if (next === vhost) return;
     setSwitching(true);
     try {
-      await connectionsApi.activate(connectionId, { vhost: next });
+      const connection = await connectionsApi.activate(connectionId, { vhost: next });
       notify(t('topbar.vhostSwitched', { vhost: next }), 'ok');
-      onSwitched(next);
+      onSwitched(next, connection);
     } catch (error) {
       notify((error as Error).message, 'error');
     } finally {

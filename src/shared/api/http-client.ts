@@ -1,5 +1,5 @@
 import type { ApiErrorBody, ApiErrorCode } from '@/shared/contracts';
-import { CONNECTION_ID_HEADER, CONNECTION_VHOST_HEADER } from './headers';
+import { CONNECTION_ID_HEADER, CONNECTION_SESSION_HEADER, CONNECTION_VHOST_HEADER } from './headers';
 
 /**
  * Cliente HTTP da interface. Junto com as pastas `api/` das features, é o único lugar que chama `fetch`.
@@ -20,13 +20,21 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 const BASE_URL = '/api';
 
+/** Conexão (e sessão) que a tela está mostrando. */
+export interface ViewedConnection {
+  id: string;
+  vhost: string;
+  /** Epoch da sessão (`settings.connection.epoch`). */
+  epoch: string;
+}
+
 /** Conexão que a tela está mostrando; vai em toda requisição para o servidor recusar escritas na conexão errada. */
-let viewing: { id: string; vhost: string } | null = null;
+let viewing: ViewedConnection | null = null;
 type ConnectionErrorListener = (code: ApiErrorCode) => void;
 let onConnectionError: ConnectionErrorListener | null = null;
 
 /** Define (ou limpa) a conexão que a tela atual está mostrando. */
-export function setViewedConnection(connection: { id: string; vhost: string } | null): void {
+export function setViewedConnection(connection: ViewedConnection | null): void {
   viewing = connection;
 }
 
@@ -41,7 +49,9 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
     headers: {
       // Exigido pelo servidor em escritas (proteção CSRF, ver src/server/http/request-guard.ts).
       'X-Requested-With': 'rabbitmq-flow',
-      ...(viewing ? { [CONNECTION_ID_HEADER]: viewing.id, [CONNECTION_VHOST_HEADER]: encodeURIComponent(viewing.vhost) } : {}),
+      ...(viewing
+        ? { [CONNECTION_ID_HEADER]: viewing.id, [CONNECTION_VHOST_HEADER]: encodeURIComponent(viewing.vhost), [CONNECTION_SESSION_HEADER]: viewing.epoch }
+        : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

@@ -6,11 +6,19 @@ export const node = (page: Page, id: string): Locator => page.locator(`.react-fl
 export const dialog = (page: Page): Locator => page.getByRole('dialog');
 
 /**
- * Headers de uma escrita feita direto pela API: CSRF e a conexão que o teste espera estar ativa
- * (a do `.env`, no vhost dos testes). O servidor recusa escritas para outra conexão.
+ * Headers de uma escrita feita direto pela API: CSRF, a conexão que o teste espera estar ativa
+ * (a do `.env`, no vhost dos testes) e o epoch da sessão ativa, lido da topologia como a interface faz.
+ * O servidor recusa escritas para outra conexão ou para uma sessão antiga.
  */
-export function writeHeaders(connectionId = 'env', vhost: string = E2E.vhost): Record<string, string> {
-  return { 'X-Requested-With': 'rabbitmq-flow', 'X-Connection-Id': connectionId, 'X-Connection-Vhost': encodeURIComponent(vhost) };
+export async function writeHeaders(request: APIRequestContext, connectionId = 'env', vhost: string = E2E.vhost): Promise<Record<string, string>> {
+  const topology = await request.get('/api/topology');
+  const epoch = topology.ok() ? ((await topology.json()) as { settings: { connection: { epoch: string } } }).settings.connection.epoch : '';
+  return {
+    'X-Requested-With': 'rabbitmq-flow',
+    'X-Connection-Id': connectionId,
+    'X-Connection-Vhost': encodeURIComponent(vhost),
+    'X-Connection-Session': epoch,
+  };
 }
 
 /** Abre o canvas da conexão ativa. */
@@ -34,13 +42,13 @@ export async function activateEnv(request: APIRequestContext): Promise<void> {
 
 /** Carrega um cenário pela API (mais rápido que pela UI quando o cenário não é o assunto do teste). */
 export async function loadScenario(request: APIRequestContext, key: string): Promise<void> {
-  const response = await request.post(`/api/scenarios/${key}`, { headers: writeHeaders() });
+  const response = await request.post(`/api/scenarios/${key}`, { headers: await writeHeaders(request) });
   expect(response.ok(), await response.text()).toBe(true);
 }
 
 /** Apaga tudo o que o dashboard criou (cenários são aditivos, então os testes partem do zero). */
 export async function resetAll(request: APIRequestContext): Promise<void> {
-  const response = await request.post('/api/reset', { headers: writeHeaders() });
+  const response = await request.post('/api/reset', { headers: await writeHeaders(request) });
   expect(response.ok(), await response.text()).toBe(true);
 }
 

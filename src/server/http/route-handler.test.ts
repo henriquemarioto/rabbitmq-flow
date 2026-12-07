@@ -11,6 +11,7 @@ let readOnly = false;
 const session = {
   id: 'c1',
   vhost: 'orders',
+  connection: { epoch: 'e1' },
   lifecycle: { start: async () => undefined },
   guard: {
     assertWritable: () => {
@@ -29,8 +30,10 @@ vi.mock('../container', () => ({ getContainer: () => container }));
 
 const { appRoute, route } = await import('./route-handler');
 
-/** Por padrão a requisição diz estar vendo a conexão ativa (`c1`, vhost `orders`), como a interface faz. */
-const request = (method: string, path: string, role?: string, connection: Record<string, string> = { 'X-Connection-Id': 'c1', 'X-Connection-Vhost': 'orders' }) =>
+const VIEWING = { 'X-Connection-Id': 'c1', 'X-Connection-Vhost': 'orders', 'X-Connection-Session': 'e1' };
+
+/** Por padrão a requisição diz estar vendo a conexão ativa (`c1`, vhost `orders`, sessão `e1`), como a interface faz. */
+const request = (method: string, path: string, role?: string, connection: Record<string, string> = VIEWING) =>
   new Request(`http://localhost${path}`, {
     method,
     headers: { ...(role ? { [SESSION_USER_HEADER]: role === 'admin' ? 'alice' : 'bob', [SESSION_ROLE_HEADER]: role } : {}), ...connection },
@@ -109,7 +112,12 @@ describe('route()', () => {
 
   it('escrita para outra conexão ou vhost (ou sem dizer qual) é recusada com CONNECTION_CHANGED', async () => {
     const handler = vi.fn(() => ({}));
-    const variants: Record<string, string>[] = [{}, { 'X-Connection-Id': 'c2', 'X-Connection-Vhost': 'orders' }, { 'X-Connection-Id': 'c1', 'X-Connection-Vhost': 'other' }, { 'X-Connection-Id': 'c1' }];
+    const variants: Record<string, string>[] = [
+      {},
+      { ...VIEWING, 'X-Connection-Id': 'c2' },
+      { ...VIEWING, 'X-Connection-Vhost': 'other' },
+      { 'X-Connection-Id': 'c1', 'X-Connection-Session': 'e1' },
+    ];
     for (const connection of variants) {
       const response = await route(handler)(request('POST', '/api/queues', 'admin', connection));
       expect(response.status).toBe(409);
@@ -119,10 +127,22 @@ describe('route()', () => {
     expect(audit.map((e) => e.outcome)).toEqual(['denied', 'denied', 'denied', 'denied']);
   });
 
+  it('mesma conexão e vhost, mas sessão antiga (conexão ativa editada) ou sem sessão: 409 CONNECTION_CHANGED', async () => {
+    const handler = vi.fn(() => ({}));
+    const withoutEpoch = { 'X-Connection-Id': 'c1', 'X-Connection-Vhost': 'orders' };
+    for (const connection of [{ ...VIEWING, 'X-Connection-Session': 'e0' }, withoutEpoch]) {
+      const response = await route(handler)(request('POST', '/api/queues', 'admin', connection));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: 'CONNECTION_CHANGED' });
+    }
+    expect(handler).not.toHaveBeenCalled();
+    expect((await route(handler)(request('POST', '/api/queues', 'admin'))).status).toBe(200);
+  });
+
   it('o vhost do header vem codificado e leituras não precisam dos headers', async () => {
     active = { ...session, vhost: 'pedidos/é' };
     const handler = vi.fn(() => ({}));
-    const write = await route(handler)(request('POST', '/api/queues', 'admin', { 'X-Connection-Id': 'c1', 'X-Connection-Vhost': encodeURIComponent('pedidos/é') }));
+    const write = await route(handler)(request('POST', '/api/queues', 'admin', { ...VIEWING, 'X-Connection-Vhost': encodeURIComponent('pedidos/é') }));
     expect(write.status).toBe(200);
     expect((await route(handler)(request('GET', '/api/topology', 'admin', {}))).status).toBe(200);
   });

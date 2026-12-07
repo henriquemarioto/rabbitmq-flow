@@ -93,7 +93,7 @@ export class FakeActive implements ActiveConnections {
   async activate(id: string, vhost?: string) {
     this.calls.push(`activate ${id}@${vhost ?? '-'}`);
     this.session = { id, vhost: vhost ?? '/' };
-    return { connection: { id, name: id, environment: 'dev' as const, source: 'vault' as const, readOnlySource: null } };
+    return { connection: { id, name: id, environment: 'dev' as const, source: 'vault' as const, readOnlySource: null, epoch: `epoch-${id}` } };
   }
   async deactivate() {
     this.calls.push('deactivate');

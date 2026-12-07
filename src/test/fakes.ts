@@ -106,7 +106,7 @@ export const topologyDefaults = {
   clients: [],
   settings: {
     access: DEFAULT_ACCESS,
-    connection: { id: 'env', name: 'Environment (.env)', environment: 'dev', source: 'env', readOnlySource: null },
+    connection: { id: 'env', name: 'Environment (.env)', environment: 'dev', source: 'env', readOnlySource: null, epoch: 'epoch-1' },
     vhost: '/',
     managementUiUrl: null,
     maxResources: 300,
@@ -121,7 +121,7 @@ export function fakeSession(id = 'env', vhost = '/', overrides: Partial<Connecti
   return {
     id,
     vhost,
-    connection: { id, name: id, environment: 'dev', source: id === 'env' ? 'env' : 'vault', readOnlySource: null },
+    connection: { id, name: id, environment: 'dev', source: id === 'env' ? 'env' : 'vault', readOnlySource: null, epoch: `epoch-${id}@${vhost}` },
     start: async () => undefined,
     dispose: async () => undefined,
     flush: () => undefined,

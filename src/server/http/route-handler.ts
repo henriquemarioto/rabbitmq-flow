@@ -7,7 +7,7 @@ import { AppError, isAppError, type ErrorCode } from '@/domain/shared/errors';
 import { format, isMessageKey, LOCALE_COOKIE, msg, resolveLocale, translate, type Locale } from '@/i18n';
 import type { ConnectionSession } from '@/application/connections/connection-session';
 import { redactCredentials } from '@/domain/connections';
-import { CONNECTION_ID_HEADER, CONNECTION_VHOST_HEADER } from '@/shared/api/headers';
+import { CONNECTION_ID_HEADER, CONNECTION_SESSION_HEADER, CONNECTION_VHOST_HEADER } from '@/shared/api/headers';
 import type { ApiErrorBody } from '@/shared/contracts';
 import { getContainer, type Container } from '../container';
 import { readSession } from './request-guard';
@@ -71,12 +71,14 @@ export function route<P = Record<string, never>>(handler: Handler<HandlerContext
 /**
  * Outra aba (ou outro usuário) pode ter trocado a conexão ou o vhost ativo: uma escrita pensada
  * para o broker de teste nunca pode cair no de produção. O cliente diz qual conexão está vendo;
- * sem os headers, ou com outra conexão, a escrita é recusada.
+ * sem os headers, ou com outra conexão, a escrita é recusada. O epoch cobre a edição da conexão
+ * ativa (mesmo id e vhost, mas credenciais ou proteções novas): a aba antiga precisa recarregar.
  */
 function assertSameConnection(request: Request, conn: ConnectionSession): void {
   const id = request.headers.get(CONNECTION_ID_HEADER);
   const vhost = decodeHeader(request.headers.get(CONNECTION_VHOST_HEADER));
-  if (id !== conn.id || vhost !== conn.vhost) throw AppError.connectionChanged(msg('connection.changed'));
+  const epoch = request.headers.get(CONNECTION_SESSION_HEADER);
+  if (id !== conn.id || vhost !== conn.vhost || epoch !== conn.connection.epoch) throw AppError.connectionChanged(msg('connection.changed'));
 }
 
 function decodeHeader(value: string | null): string | null {

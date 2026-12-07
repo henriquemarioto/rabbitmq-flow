@@ -36,8 +36,9 @@ export class ManagementClient {
         timeoutMs: this.options.timeoutMs,
       });
     } catch (error) {
-      const timedOut = (error as Error)?.name === 'TimeoutError';
-      throw AppError.upstream(msg(timedOut ? 'management.timeout' : 'management.unavailable'), error);
+      const name = (error as Error)?.name;
+      const key = name === 'TimeoutError' ? 'management.timeout' : name === 'ResponseTooLargeError' ? 'management.tooLarge' : 'management.unavailable';
+      throw AppError.upstream(msg(key), error);
     }
     if (response.status === 201 || response.status === 204) return null as T;
 

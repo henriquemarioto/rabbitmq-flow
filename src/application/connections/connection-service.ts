@@ -293,13 +293,18 @@ const definedOnly = <T extends object>(value: T): Partial<T> =>
 
 const stripSecret = ({ secret: _secret, ...profile }: StoredConnection): ConnectionProfile => profile;
 
-type Endpoint = Pick<ConnectionProfile, 'scheme' | 'host' | 'port' | 'managementUrl'>;
-type PartialEndpoint = { [K in keyof Endpoint]?: Endpoint[K] | undefined };
+type Endpoint = Pick<ConnectionProfile, 'scheme' | 'host' | 'port' | 'managementUrl' | 'tls'>;
+type PartialEndpoint = { [K in Exclude<keyof Endpoint, 'tls'>]?: Endpoint[K] | undefined } & { tls: Endpoint['tls'] };
 
-/** A senha salva só pode ir para o endereço onde foi salva. */
+/**
+ * A senha salva só pode ir para o endereço onde foi salva, e só com uma verificação de TLS
+ * tão forte quanto a salva: ligar "ignorar verificação" ou trocar a CA deixaria outro servidor
+ * se passar pelo broker e receber a senha. Remover a CA volta às CAs do sistema (mais estrito) e é livre.
+ */
 function assertSameEndpoint(saved: Endpoint, next: PartialEndpoint): void {
   const changed = (['scheme', 'host', 'port', 'managementUrl'] as const).some((key) => next[key] !== undefined && next[key] !== saved[key]);
-  if (changed) throw AppError.validation(msg('connection.passwordRequired'));
+  const weakerTls = (next.tls.skipVerify && !saved.tls.skipVerify) || (next.tls.caPem !== null && next.tls.caPem !== saved.tls.caPem);
+  if (changed || weakerTls) throw AppError.validation(msg('connection.passwordRequired'));
 }
 
 /** Detalhe técnico sem credenciais: URLs redigidas e a senha removida mesmo fora de uma URL. */

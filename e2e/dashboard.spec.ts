@@ -68,7 +68,7 @@ test('the viewer profile can look but not change anything', async ({ browser }) 
   await expect(page.getByRole('button', { name: /Dead Letter Queue/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Import' })).toBeDisabled();
   // A API também recusa, mesmo chamada diretamente.
-  const response = await page.request.post('/api/reset', { headers: writeHeaders() });
+  const response = await page.request.post('/api/reset', { headers: await writeHeaders(page.request) });
   expect(response.status()).toBe(403);
   await context.close();
 });
@@ -132,7 +132,7 @@ test('a topology exported from the dashboard can be imported back', async ({ pag
   await expect(node(page, 'queue:payments.dlq-1')).toBeVisible();
 
   // Importar de novo o mesmo arquivo: tudo já existe, nada é criado.
-  const again = await page.request.post('/api/topology/import', { data: JSON.parse(await readFile(file, 'utf8')), headers: writeHeaders() });
+  const again = await page.request.post('/api/topology/import', { data: JSON.parse(await readFile(file, 'utf8')), headers: await writeHeaders(page.request) });
   expect(again.status()).toBe(409);
   expect(await again.json()).not.toHaveProperty('code'); // conflito de nomes, não conexão trocada
 });

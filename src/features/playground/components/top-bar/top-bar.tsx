@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { ENVIRONMENT_COLOR } from '@/domain/connections';
 import { VhostPicker } from '@/features/connections';
 import { useI18n } from '@/i18n/react';
-import type { Topology } from '@/shared/contracts';
+import type { ActiveConnectionInfo, Topology } from '@/shared/contracts';
 import { Badge, Button, ButtonLink, LocaleSwitch, LogoIcon, StatusDot } from '@/ui';
 import type { QueueAlert } from '../../model/alerts';
 import { HelpDialog } from '../help/help-dialog';
@@ -20,7 +20,7 @@ interface TopBarProps {
   readOnly: string | null;
   onFitView(): void;
   /** O vhost ativo foi trocado pelo seletor (a tela é remontada para ele). */
-  onVhostSwitched(vhost: string): void;
+  onVhostSwitched(vhost: string, connection: ActiveConnectionInfo): void;
   alerts: readonly QueueAlert[];
   onFocusNode(nodeId: string): void;
   /** Link de download da exportação (com o filtro atual). */

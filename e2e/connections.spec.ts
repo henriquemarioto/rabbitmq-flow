@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { activateEnv, dialog } from './support/dashboard';
+import { activateEnv, dialog, writeHeaders } from './support/dashboard';
 import { E2E } from './support/env';
 
 test.describe.configure({ mode: 'serial' });
@@ -110,7 +110,7 @@ test('a production connection opens read-only', async ({ page }) => {
 
 test('writes for a connection that is no longer active are refused', async ({ request }) => {
   // A conexão ativa agora é a "E2E prod": uma escrita pensada para a do `.env` não pode cair nela.
-  const response = await request.post('/api/reset', { headers: { ...csrf, 'X-Connection-Id': 'env', 'X-Connection-Vhost': encodeURIComponent(E2E.vhost) } });
+  const response = await request.post('/api/reset', { headers: await writeHeaders(request, 'env', E2E.vhost) });
   expect(response.status()).toBe(409);
   expect(await response.json()).toMatchObject({ code: 'CONNECTION_CHANGED' });
 });
