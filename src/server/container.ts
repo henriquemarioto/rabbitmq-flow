@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ActiveConnectionManager } from '@/application/connections/active-connection-manager';
 import { ConnectionService } from '@/application/connections/connection-service';
+import { TopologyDiffService } from '@/application/connections/topology-diff-service';
 import type { AppStateRepository, AuditLog, VaultKeySource } from '@/application/ports';
 import { JsonAuditLog } from '@/infrastructure/audit/json-audit-log';
 import { loadConfig, type AppConfig } from '@/infrastructure/config/env';
@@ -14,6 +15,7 @@ import { connectionStateDir } from '@/infrastructure/persistence/state-paths';
 import { createConnectionProbe } from '@/infrastructure/rabbitmq/amqp-connection-probe';
 import { ManagementProbe } from '@/infrastructure/rabbitmq/management-probe';
 import { shortIdGenerator, systemClock } from '@/infrastructure/system/system';
+import { createDefinitionsReaderFactory } from './definitions-reader-factory';
 import { createSessionFactory } from './session-factory';
 
 /**
@@ -27,6 +29,8 @@ export interface Container {
   active: ActiveConnectionManager;
   /** Conexões salvas e a do `.env`: listar, criar, editar, testar, ativar. */
   connections: ConnectionService;
+  /** Diff de ambientes: a conexão ativa × outra conexão salva (só leitura, só administradores). */
+  diff: TopologyDiffService;
   /** `file` = chave do cofre gerada em `DATA_DIR/connections.key` (o app avisa). */
   vaultKeySource: VaultKeySource;
   /** Restauração da conexão ativa no boot; as rotas aguardam antes de procurar a sessão. */
@@ -69,6 +73,8 @@ function createContainer(): Container {
     deleteState: (id) => fs.rmSync(connectionStateDir(config.dataDir, id), { recursive: true, force: true }),
   });
 
+  const diff = new TopologyDiffService({ resolver: connections, readers: createDefinitionsReaderFactory(config) });
+
   const shutdown = async () => {
     await active.dispose();
     await audit.flush();
@@ -80,6 +86,7 @@ function createContainer(): Container {
     appState,
     active,
     connections,
+    diff,
     vaultKeySource: vaultKey.source,
     ready: active.restore(),
     shutdown,

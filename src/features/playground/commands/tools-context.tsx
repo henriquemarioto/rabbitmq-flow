@@ -6,9 +6,13 @@ import { createContext, useContext } from 'react';
 export interface PlaygroundTools {
   /** Abre o testador de roteamento, opcionalmente já com uma exchange escolhida. */
   openRoutingTester(exchange?: string): void;
+  /** Abre o painel de saúde (só administradores). */
+  openHealth(): void;
+  /** Abre o diff de ambientes (só administradores). */
+  openDiff(): void;
 }
 
-const noop: PlaygroundTools = { openRoutingTester: () => undefined };
+const noop: PlaygroundTools = { openRoutingTester: () => undefined, openHealth: () => undefined, openDiff: () => undefined };
 
 export const ToolsContext = createContext<PlaygroundTools>(noop);
 

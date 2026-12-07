@@ -5,12 +5,14 @@ import type { ExchangeService } from '../broker/exchange-service';
 import type { MessageMover } from '../broker/message-mover';
 import type { QueueService } from '../broker/queue-service';
 import type { LayoutService } from '../layout/layout-service';
+import type { HealthService } from '../health/health-service';
 import type { ApplicationLifecycle } from '../lifecycle';
 import type { BrokerAdmin, EventLog, MessageBus } from '../ports';
 import type { ScenarioService } from '../scenarios/scenario-service';
 import type { ConsumerService } from '../simulation/consumer-service';
 import type { MessagePublisher } from '../simulation/message-publisher';
 import type { ProducerService } from '../simulation/producer-service';
+import type { DefinitionsExport } from '../topology/definitions-export';
 import type { GetTopology } from '../topology/get-topology';
 import type { QueueHistory } from '../topology/queue-history';
 import type { RoutingTester } from '../topology/routing-tester';
@@ -42,6 +44,10 @@ export interface ConnectionSession {
   readonly transfer: TopologyTransfer;
   /** Testador de roteamento (simulação, sem publicar). */
   readonly routing: RoutingTester;
+  /** Painel de saúde (só leituras da Management API). */
+  readonly health: HealthService;
+  /** Exportação `definitions.json` do vhost (também o lado esquerdo do diff de ambientes). */
+  readonly definitions: DefinitionsExport;
   /** Histórico recente das filas exibidas (em memória, zera ao trocar de conexão). */
   readonly history: QueueHistory;
   readonly scenarios: ScenarioService;

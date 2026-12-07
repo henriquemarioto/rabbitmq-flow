@@ -8,6 +8,7 @@ import type {
   CreateQueueInput,
   MoveMessagesInput,
   DeadLetterInput,
+  DiffQueryInput,
   ExchangeInput,
   ProducerCreateInput,
   ProducerPatchInput,
@@ -15,7 +16,18 @@ import type {
   PublishToQueueInput,
   RoutingQueryInput,
 } from '@/shared/api/schemas';
-import type { ConsumerView, EventsPage, PeekedMessage, ProducerView, QueueHistoryView, RoutingTestResult, ScenarioSummary, Topology } from '@/shared/contracts';
+import type {
+  ConsumerView,
+  EventsPage,
+  HealthReport,
+  PeekedMessage,
+  ProducerView,
+  QueueHistoryView,
+  RoutingTestResult,
+  ScenarioSummary,
+  Topology,
+  TopologyDiffView,
+} from '@/shared/contracts';
 import { request } from '@/shared/api/http-client';
 
 const seg = encodeURIComponent;
@@ -29,6 +41,14 @@ export const playgroundApi = {
   exportUrl: (query = '') => `/api/topology/export${query}`,
   importTopology: (snapshot: unknown) => request<ImportResult>('POST', '/topology/import', snapshot),
   saveLayout: (positions: Layout) => request<Ok>('PUT', '/layout', positions),
+  /** URL de download do `definitions.json` do vhost (só administradores). */
+  definitionsUrl: () => '/api/topology/definitions',
+
+  /** Painel de saúde (só leituras da Management API; só administradores). */
+  health: () => request<HealthReport>('GET', '/diagnostics'),
+  /** Diff de ambientes com outra conexão salva (só administradores). */
+  diff: ({ with: other, vhost }: DiffQueryInput) =>
+    request<TopologyDiffView>('GET', `/diff?${new URLSearchParams({ with: other, ...(vhost ? { vhost } : {}) })}`),
 
   /** Simula o roteamento (só leitura: nada é publicado). Os headers vão como JSON na query. */
   routing: {

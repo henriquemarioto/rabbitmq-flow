@@ -48,6 +48,10 @@ export interface RouteOptions {
   allowInReadOnly?: boolean;
   /** Trata um GET como escrita (ex.: espiar mensagens faz get + requeue e altera a fila). */
   writes?: boolean;
+  /** Só administradores, inclusive em leituras (ex.: saúde do broker, diff com outra conexão salva). */
+  adminOnly?: boolean;
+  /** Registra também leituras na auditoria (ex.: o diff usa as credenciais salvas de outra conexão). */
+  audit?: boolean;
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -114,6 +118,7 @@ function handle<P>(options: RouteOptions, run: (ctx: AppHandlerContext<P>, write
       conn = app.active.current();
       void conn?.lifecycle.start();
       if (writes && session.role === 'viewer') throw AppError.forbidden(msg('access.viewer'));
+      if (options.adminOnly && session.role === 'viewer') throw AppError.forbidden(msg('access.adminOnly'));
       const params = (segment ? await segment.params : {}) as P;
       const result = await run({ request, params, app, session, conn }, writes);
       // Handlers que precisam de status próprio (ex.: readiness 503) devolvem a Response pronta.
@@ -121,7 +126,7 @@ function handle<P>(options: RouteOptions, run: (ctx: AppHandlerContext<P>, write
     } catch (error) {
       response = toErrorResponse(error, requestLocale(request));
     }
-    if (writes && app && session) {
+    if ((writes || options.audit === true) && app && session) {
       app.audit.record({
         ts: new Date().toISOString(),
         user: session.user,

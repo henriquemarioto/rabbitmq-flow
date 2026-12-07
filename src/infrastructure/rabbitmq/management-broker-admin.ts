@@ -8,6 +8,7 @@ import {
   type Binding,
   type BindingRef,
   type BindingSpec,
+  type BrokerDiagnostics,
   type BrokerOverview,
   type ClientActivity,
   type DeadLetterSpec,
@@ -15,6 +16,7 @@ import {
   type ExchangeSpec,
   type ExchangeType,
   type PeekedMessage,
+  type Policy,
   type Queue,
   type QueueSpec,
   type QueueType,
@@ -25,7 +27,7 @@ import { round1 } from '@/domain/shared/math';
 import type { CounterRateTracker } from './counter-rate-tracker';
 import type { HttpMethod, ManagementClient } from './management-client';
 import { TtlCache } from './ttl-cache';
-import type { MgmtBinding, MgmtChannel, MgmtConnection, MgmtConsumer, MgmtExchange, MgmtMessage, MgmtOverview, MgmtPolicy, MgmtQueue } from './management-types';
+import type { MgmtBinding, MgmtChannel, MgmtConnection, MgmtConsumer, MgmtExchange, MgmtMessage, MgmtNode, MgmtOverview, MgmtPolicy, MgmtQueue } from './management-types';
 
 const DLX_POLICY_PRIORITY = 10;
 /** Bytes lidos de cada mensagem ao espiar (o resto fica no broker; `truncated` avisa a interface). */
@@ -96,8 +98,61 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
   }
 
   async listDeadLetterQueues(): Promise<string[]> {
+    const policies = await this.listPolicies();
+    return policies.filter((p) => p.name.startsWith(DLX_POLICY_PREFIX)).map((p) => p.name.slice(DLX_POLICY_PREFIX.length));
+  }
+
+  async listPolicies(): Promise<Policy[]> {
     const raw = await this.client.request<MgmtPolicy[]>('GET', `/policies/${this.vhost}`);
-    return raw.filter((p) => p.name.startsWith(DLX_POLICY_PREFIX)).map((p) => p.name.slice(DLX_POLICY_PREFIX.length));
+    return raw.map((p) => ({
+      name: p.name,
+      pattern: p.pattern ?? '',
+      applyTo: p['apply-to'] ?? 'all',
+      definition: p.definition ?? {},
+      priority: p.priority ?? 0,
+    }));
+  }
+
+  async diagnostics(): Promise<BrokerDiagnostics> {
+    // Sem cache: o painel de saúde é aberto sob demanda e deve mostrar o estado do momento.
+    const [overview, nodes, connections] = await Promise.all([
+      this.client.request<MgmtOverview>('GET', '/overview'),
+      unlessForbidden(this.client.request<MgmtNode[]>('GET', '/nodes')),
+      unlessForbidden(this.client.request<MgmtConnection[]>('GET', `/vhosts/${this.vhost}/connections`)),
+    ]);
+    const churn = overview.churn_rates;
+    return {
+      version: overview.rabbitmq_version,
+      nodes: nodes?.map((n) => ({
+        name: n.name,
+        running: n.running ?? true,
+        memUsed: asNumber(n.mem_used),
+        memLimit: asNumber(n.mem_limit),
+        memAlarm: n.mem_alarm === true,
+        diskFree: asNumber(n.disk_free),
+        diskFreeLimit: asNumber(n.disk_free_limit),
+        diskAlarm: n.disk_free_alarm === true,
+        // No Windows o broker pode devolver texto em vez de número: vira `null` (sem dado).
+        fdUsed: asNumber(n.fd_used),
+        fdTotal: asNumber(n.fd_total),
+        socketsUsed: asNumber(n.sockets_used),
+        socketsTotal: asNumber(n.sockets_total),
+      })) ?? null,
+      connections:
+        connections?.map((c) => ({
+          name: c.name,
+          displayName: c.user_provided_name ?? c.client_properties?.connection_name ?? null,
+          state: c.state ?? 'unknown',
+          channels: c.channels ?? 0,
+        })) ?? null,
+      churn: churn
+        ? {
+            connectionsCreated: churn.connection_created_details?.rate ?? 0,
+            connectionsClosed: churn.connection_closed_details?.rate ?? 0,
+            channelsCreated: churn.channel_created_details?.rate ?? 0,
+          }
+        : null,
+    };
   }
 
   async exists(kind: ResourceKind, name: string): Promise<boolean> {
@@ -287,6 +342,19 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
 }
 
 const enc = encodeURIComponent;
+
+/**
+ * Leitura que exige a tag `monitoring`: sem permissão (401/403) vira `null`, para o painel
+ * mostrar o que dá e avisar do resto. Outras falhas (broker fora do ar) continuam sendo erro.
+ */
+async function unlessForbidden<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (isAppError(error) && (error.code === 'FORBIDDEN' || error.detail.key === 'management.unauthorized')) return null;
+    throw error;
+  }
+}
 const destinationSegment = (b: Pick<BindingSpec, 'destinationType'>) => (b.destinationType === 'exchange' ? 'e' : 'q');
 
 function toPeekedMessage(m: MgmtMessage): PeekedMessage {

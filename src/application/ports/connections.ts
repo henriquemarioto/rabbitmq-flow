@@ -1,4 +1,5 @@
 import type { AccessSettings } from '@/domain/access';
+import type { Definitions } from '@/domain/broker';
 import type { CheckResult, ConnectionEndpoint, ConnectionProfile, ConnectionSecret, ManagementCheckResult } from '@/domain/connections';
 import type { ConnectionSession } from '../connections/connection-session';
 
@@ -13,6 +14,16 @@ export interface ResolvedConnection {
 /** Monta uma sessão (adaptadores e casos de uso) para uma conexão. Não abre a conexão AMQP. */
 export interface SessionFactory {
   create(target: ResolvedConnection): ConnectionSession;
+}
+
+/** Lê as definições (topologia) de um vhost, só com leituras da Management API. */
+export interface DefinitionsReader {
+  read(): Promise<Definitions>;
+}
+
+/** Monta um leitor de definições para outra conexão salva (sem AMQP, só Management API). */
+export interface DefinitionsReaderFactory {
+  create(target: ResolvedConnection): DefinitionsReader;
 }
 
 /** Encontra uma conexão pelo id. Falha com `notFound` se ela não existir. */

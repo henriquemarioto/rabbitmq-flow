@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { AppError } from '@/domain/shared/errors';
+import { msg } from '@/i18n';
 import { CounterRateTracker } from './counter-rate-tracker';
 import { ManagementBrokerAdmin } from './management-broker-admin';
 import type { ManagementClient } from './management-client';
@@ -65,5 +67,48 @@ describe('ManagementBrokerAdmin (mapeamento)', () => {
     expect(binary).toMatchObject({ payloadEncoding: 'base64', payloadBytes: 3, truncated: false });
     // Tamanho comparado em bytes UTF-8 (não em caracteres).
     expect(accented?.truncated).toBe(false);
+  });
+});
+
+describe('ManagementBrokerAdmin (saúde)', () => {
+  const overview = {
+    rabbitmq_version: '3.13.7',
+    node: 'rabbit@a',
+    churn_rates: { connection_created_details: { rate: 12.5 }, connection_closed_details: { rate: 1 }, channel_created_details: { rate: 3 } },
+  };
+
+  it('mapeia nós (campos ausentes ou não numéricos viram null), conexões e churn', async () => {
+    const { client } = stubClient({
+      '/overview': overview,
+      '/nodes': [{ name: 'rabbit@a', running: true, mem_used: 5, mem_limit: 10, mem_alarm: true, disk_free_alarm: false, fd_used: 'install_handle_from_sysinternals', fd_total: 1024 }],
+      '/vhosts/%2F/connections': [{ name: '1.2.3.4:5 -> 6', user_provided_name: 'billing', state: 'blocked', channels: 7 }],
+      '/policies/%2F': [{ name: 'ha', pattern: '.*', 'apply-to': 'queues', definition: { 'ha-mode': 'all' }, priority: 1 }],
+    });
+    const admin = new ManagementBrokerAdmin(client, new CounterRateTracker());
+    const d = await admin.diagnostics();
+    expect(d.version).toBe('3.13.7');
+    expect(d.nodes?.[0]).toMatchObject({ name: 'rabbit@a', memAlarm: true, diskAlarm: false, fdUsed: null, fdTotal: 1024, socketsUsed: null });
+    expect(d.connections).toEqual([{ name: '1.2.3.4:5 -> 6', displayName: 'billing', state: 'blocked', channels: 7 }]);
+    expect(d.churn).toEqual({ connectionsCreated: 12.5, connectionsClosed: 1, channelsCreated: 3 });
+    expect(await admin.listPolicies()).toEqual([{ name: 'ha', pattern: '.*', applyTo: 'queues', definition: { 'ha-mode': 'all' }, priority: 1 }]);
+  });
+
+  it('sem a tag monitoring (401/403 em /nodes) os nós vêm null; outras falhas continuam erro', async () => {
+    const failing = (error: Error) =>
+      ({
+        vhost: '%2F',
+        request: async (_method: string, path: string) => {
+          if (path === '/nodes') throw error;
+          return path === '/overview' ? { rabbitmq_version: '4.1.0', node: 'n' } : [];
+        },
+      }) as unknown as ManagementClient;
+    for (const error of [AppError.forbidden(msg('management.forbidden', { reason: 'x' })), AppError.upstream(msg('management.unauthorized'))]) {
+      const d = await new ManagementBrokerAdmin(failing(error), new CounterRateTracker()).diagnostics();
+      expect(d.nodes).toBeNull();
+      expect(d.connections).toEqual([]);
+      expect(d.churn).toBeNull();
+    }
+    const down = new ManagementBrokerAdmin(failing(AppError.upstream(msg('management.unavailable'))), new CounterRateTracker());
+    await expect(down.diagnostics()).rejects.toMatchObject({ code: 'UPSTREAM' });
   });
 });

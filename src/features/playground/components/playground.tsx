@@ -41,6 +41,9 @@ import { Inspector } from './inspector/inspector';
 import { RoutingTesterPanel } from './routing/routing-tester-panel';
 import styles from './playground.module.css';
 import { Sidebar } from './sidebar/sidebar';
+import { DiffDialog } from './diff/diff-dialog';
+import { HealthPanel } from './health/health-panel';
+import type { ToolItem } from './top-bar/tools-menu';
 import { TopBar } from './top-bar/top-bar';
 
 /** Margens do enquadramento: o resumo do broker (canto superior esquerdo) e a busca (topo) não cobrem nós. */
@@ -171,11 +174,33 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
   // ------------------------------------------------------------------ ferramentas
   const routing = useRoutingTester();
   const showRouting = routing.show;
-  const tools = useMemo<PlaygroundTools>(() => ({ openRoutingTester: showRouting }), [showRouting]);
-  const toolItems = useMemo(
-    () => [{ key: 'routing', label: t('routing.title'), hint: t('routing.subtitle'), onSelect: () => showRouting() }],
-    [t, showRouting],
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [diffOpen, setDiffOpen] = useState(false);
+  // Saúde, diff e definitions.json são só para administradores (o servidor também recusa leitores).
+  const isAdmin = topology?.session.role !== 'viewer';
+  const tools = useMemo<PlaygroundTools>(
+    () => ({
+      openRoutingTester: showRouting,
+      openHealth: () => isAdmin && setHealthOpen(true),
+      openDiff: () => isAdmin && setDiffOpen(true),
+    }),
+    [showRouting, isAdmin],
   );
+  const toolItems = useMemo<ToolItem[]>(() => {
+    const adminHint = (hint: string) => (isAdmin ? hint : t('topbar.adminOnly'));
+    return [
+      { key: 'health', label: t('topbar.health'), hint: adminHint(t('topbar.healthHint')), disabled: !isAdmin, onSelect: () => setHealthOpen(true) },
+      { key: 'routing', label: t('routing.title'), hint: t('routing.subtitle'), onSelect: () => showRouting() },
+      { key: 'diff', label: t('topbar.diff'), hint: adminHint(t('topbar.diffHint')), disabled: !isAdmin, onSelect: () => setDiffOpen(true) },
+      {
+        key: 'definitions',
+        label: t('topbar.exportDefinitions'),
+        hint: adminHint(t('topbar.exportDefinitionsHint')),
+        disabled: !isAdmin,
+        href: playgroundApi.definitionsUrl(),
+      },
+    ];
+  }, [t, showRouting, isAdmin]);
   const nodes = useMemo(() => applyNodeHighlight(graph.nodes, routing.highlight), [graph.nodes, routing.highlight]);
   const edges = useMemo(() => applyEdgeHighlight(graph.edges, routing.highlight), [graph.edges, routing.highlight]);
 
@@ -256,6 +281,10 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
           <EventLog events={feed.events} onClear={feed.clear} />
         </div>
       </div>
+      {healthOpen && <HealthPanel onClose={() => setHealthOpen(false)} />}
+      {diffOpen && topology && (
+        <DiffDialog active={{ id: topology.settings.connection.id, vhost: topology.settings.vhost }} onClose={() => setDiffOpen(false)} />
+      )}
     </ToolsContext.Provider>
     </CommandsContext.Provider>
     </AccessContext.Provider>

@@ -11,3 +11,7 @@ export * from './snapshot';
 export * from './routing';
 export * from './queue-trend';
 export * from './diagnosis';
+export * from './policy';
+export * from './definitions';
+export * from './diff';
+export * from './health';

@@ -4,7 +4,20 @@
  */
 import type { AccessSettings, Session } from '@/domain/access';
 import type { Message } from '@/i18n';
-import type { Binding, BrokerOverview, ClientApp, DrainEstimate, Exchange, PeekedMessage, Queue, QueueSample, RoutingResult } from '@/domain/broker';
+import type {
+  Binding,
+  BrokerOverview,
+  ClientApp,
+  Definitions,
+  DrainEstimate,
+  Exchange,
+  HealthCheck,
+  PeekedMessage,
+  Queue,
+  QueueSample,
+  RoutingResult,
+  TopologyDiff,
+} from '@/domain/broker';
 import type {
   ActiveConnectionInfo,
   AmqpScheme,
@@ -65,6 +78,24 @@ export interface QueueHistoryView {
   drain: DrainEstimate;
   /** Intervalo entre amostras no servidor. */
   intervalMs: number;
+}
+
+/** Painel de saúde (`GET /api/diagnostics`). */
+export interface HealthReport {
+  /** ISO 8601. */
+  generatedAt: string;
+  version: string;
+  /** As mais graves primeiro. */
+  checks: HealthCheck[];
+  /** `false` = o usuário da conexão não pode ler nós ou conexões (falta a tag `monitoring`). */
+  permissions: { nodes: boolean; connections: boolean };
+}
+
+/** Diff de ambientes (`GET /api/diff`): esquerda = conexão ativa, direita = a escolhida. */
+export interface TopologyDiffView {
+  left: { id: string; name: string; vhost: string };
+  right: { id: string; name: string; vhost: string };
+  diff: TopologyDiff;
 }
 
 export interface EventsPage {
@@ -158,4 +189,4 @@ export interface ApiErrorBody {
 }
 
 export type { CheckResult, ConnectionTestResult, ManagementCheckResult };
-export type { AccessSettings, ActiveConnectionInfo, AppEvent, Binding, BrokerOverview, Exchange, PeekedMessage, Queue };
+export type { AccessSettings, ActiveConnectionInfo, AppEvent, Binding, BrokerOverview, Definitions, Exchange, HealthCheck, PeekedMessage, Queue, TopologyDiff };

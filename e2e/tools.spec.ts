@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { activateEnv, dialog, loadScenario, node, open, resetAll, selectNode } from './support/dashboard';
+import { E2E } from './support/env';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -92,4 +93,41 @@ test('the declaration code uses the exact queue arguments', async ({ page }) => 
   await dialog(page).getByRole('tab', { name: 'Python (pika)' }).click();
   await expect(code).toContainText("queue='payments-1',");
   await dialog(page).getByRole('button', { name: 'Close' }).click();
+});
+
+test('the health panel explains the checks and definitions.json exports the vhost', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /Tools/ }).click();
+  await page.getByRole('menuitem', { name: /Health/ }).click();
+  const health = dialog(page);
+  await expect(health.getByText('RabbitMQ version')).toBeVisible();
+  await expect(health.getByText(/The broker runs RabbitMQ \d/)).toBeVisible();
+  await expect(health.getByText('Passed checks')).toBeVisible();
+  await health.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+
+  const definitions = await page.request.get('/api/topology/definitions');
+  expect(definitions.ok()).toBe(true);
+  expect(definitions.headers()['content-disposition']).toContain('definitions-flow-e2e-');
+  const body = (await definitions.json()) as { queues: { name: string; vhost: string }[]; exchanges: { name: string }[] };
+  expect(body.queues).toContainEqual(expect.objectContaining({ name: 'payments-1', vhost: E2E.vhost }));
+  expect(body.exchanges.some((e) => e.name.startsWith('amq.'))).toBe(false);
+});
+
+test('the environment diff compares the active vhost with another one, admins only', async ({ request, browser }) => {
+  const diff = await request.get(`/api/diff?with=env&vhost=${encodeURIComponent('/')}`);
+  expect(diff.ok(), await diff.text()).toBe(true);
+  const view = (await diff.json()) as { left: { vhost: string }; right: { vhost: string }; diff: { queues: { missing: string[] } } };
+  expect(view.left.vhost).toBe(E2E.vhost);
+  expect(view.right.vhost).toBe('/');
+  expect(view.diff.queues.missing).toContain('payments-1');
+
+  // A mesma conexão e o mesmo vhost não são comparados.
+  expect((await request.get(`/api/diff?with=env&vhost=${encodeURIComponent(E2E.vhost)}`)).status()).toBe(400);
+
+  const viewer = await browser.newContext({ httpCredentials: E2E.viewer });
+  for (const path of ['/api/diff?with=env', '/api/diagnostics', '/api/topology/definitions']) {
+    expect((await viewer.request.get(path)).status(), path).toBe(403);
+  }
+  await viewer.close();
 });

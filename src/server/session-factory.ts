@@ -15,6 +15,8 @@ import { ScenarioService } from '@/application/scenarios/scenario-service';
 import { ConsumerService } from '@/application/simulation/consumer-service';
 import { MessagePublisher } from '@/application/simulation/message-publisher';
 import { ProducerService } from '@/application/simulation/producer-service';
+import { HealthService } from '@/application/health/health-service';
+import { DefinitionsExport } from '@/application/topology/definitions-export';
 import { GetTopology } from '@/application/topology/get-topology';
 import { QueueHistory } from '@/application/topology/queue-history';
 import { RoutingTester } from '@/application/topology/routing-tester';
@@ -26,12 +28,9 @@ import { JsonStateFile } from '@/infrastructure/persistence/json-state-file';
 import { connectionStateFile } from '@/infrastructure/persistence/state-paths';
 import { StateStore } from '@/infrastructure/persistence/state-store';
 import { AmqpMessageBus, type AmqpSocketOptions } from '@/infrastructure/rabbitmq/amqp-message-bus';
-import { CounterRateTracker } from '@/infrastructure/rabbitmq/counter-rate-tracker';
-import { createHttpTransport } from '@/infrastructure/rabbitmq/http-transport';
-import { ManagementBrokerAdmin } from '@/infrastructure/rabbitmq/management-broker-admin';
-import { ManagementClient } from '@/infrastructure/rabbitmq/management-client';
 import { NodeScheduler } from '@/infrastructure/system/node-scheduler';
 import { mathRandomness, shortIdGenerator, systemClock } from '@/infrastructure/system/system';
+import { createManagementAdmin } from './management-admin';
 
 /** Configuração global de que as sessões precisam. */
 export type SessionGlobals = Pick<AppConfig, 'dataDir' | 'view' | 'managementUiUrl' | 'amqpDefaults' | 'managementDefaults'>;
@@ -50,17 +49,9 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
   const events = new InMemoryEventLog();
   const store = new StateStore(new JsonStateFile(connectionStateFile(globals.dataDir, profile.id, vhost)), vhost);
 
-  // TLS personalizado (CA própria ou sem verificação) exige o transporte sobre node:https.
+  const admin = createManagementAdmin(target, globals.managementDefaults);
+  // TLS personalizado (CA própria ou sem verificação) também vale para o AMQP.
   const customTls = profile.tls.caPem !== null || profile.tls.skipVerify;
-  const management = new ManagementClient({
-    url: profile.managementUrl,
-    user: secret.managementUser ?? profile.username,
-    password: secret.managementPassword ?? secret.password,
-    vhost,
-    timeoutMs: globals.managementDefaults.timeoutMs,
-    ...(customTls ? { transport: createHttpTransport(profile.tls) } : {}),
-  });
-  const admin = new ManagementBrokerAdmin(management, new CounterRateTracker(), { cacheMs: globals.managementDefaults.cacheMs });
 
   const url = buildAmqpUrl({ ...profile, vhost }, profile.username, secret.password, profile.heartbeat ?? globals.amqpDefaults.heartbeat);
   const bus = new AmqpMessageBus({
@@ -137,6 +128,8 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
     now: () => systemClock.now(),
   });
   const routing = new RoutingTester(admin, globals.view.visible);
+  const health = new HealthService(admin, globals.view.visible, systemClock);
+  const definitions = new DefinitionsExport(admin, vhost, globals.view.visible);
   const scenarios = new ScenarioService(
     SCENARIOS,
     { exchanges, queues, bindings, producers, consumers, layout },
@@ -164,6 +157,8 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
     topology,
     transfer,
     routing,
+    health,
+    definitions,
     history,
     scenarios,
     lifecycle,

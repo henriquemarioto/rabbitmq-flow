@@ -52,6 +52,12 @@
   cursor: pointer;
 }
 
+.item {
+  box-sizing: border-box;
+  color: inherit;
+  text-decoration: none;
+}
+
 .item:hover:not(:disabled) {
   background: var(--paper);
 }

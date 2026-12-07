@@ -1,6 +1,6 @@
 import type { BrokerAdmin } from '@/application/ports';
 import type { ResourceKind } from '@/domain/access';
-import type { Queue } from '@/domain/broker';
+import type { BrokerDiagnostics, Policy, Queue } from '@/domain/broker';
 
 /** BrokerAdmin em memória: registra filas/exchanges existentes e as chamadas destrutivas. */
 export class FakeBrokerAdmin implements BrokerAdmin {
@@ -8,6 +8,10 @@ export class FakeBrokerAdmin implements BrokerAdmin {
   readonly policies = new Map<string, string>();
   readonly deleted: string[] = [];
   readonly purged: string[] = [];
+  /** Policies devolvidas por `listPolicies` (além das de DLX criadas pelo app). */
+  readonly policyList: Policy[] = [];
+  /** Resposta de `diagnostics`. */
+  diag: BrokerDiagnostics = { version: '4.1.0', nodes: [], connections: [], churn: null };
 
   constructor(initial: Partial<Record<ResourceKind, string[]>> = {}) {
     initial.exchange?.forEach((n) => this.existing.exchange.add(n));
@@ -28,6 +32,12 @@ export class FakeBrokerAdmin implements BrokerAdmin {
   }
   async overview() {
     return { version: '4', node: 'n', totals: { messages: 0, ready: 0, unacked: 0 }, publishRate: 0, deliverRate: 0 };
+  }
+  async listPolicies() {
+    return [...this.policyList];
+  }
+  async diagnostics() {
+    return this.diag;
   }
   async exists(kind: ResourceKind, name: string) {
     return this.existing[kind].has(name);

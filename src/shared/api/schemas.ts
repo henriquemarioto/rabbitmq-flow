@@ -298,6 +298,9 @@ export const connectionTestSchema = connectionPatchSchema.extend({ id: connectio
 
 export const activateSchema = z.object({ vhost: vhost.optional() });
 
+/** Diff de ambientes: outra conexão salva e, opcionalmente, outro vhost dela. */
+export const diffQuerySchema = z.object({ with: connectionIdSchema, vhost: vhost.optional() });
+
 // ------------------------------------------------------------------ tipos de entrada (lado cliente)
 
 export type ExchangeInput = z.input<typeof exchangeSpecSchema>;
@@ -317,6 +320,7 @@ export type ConnectionCreateInput = z.input<typeof connectionCreateSchema>;
 export type ConnectionPatchInput = z.input<typeof connectionPatchSchema>;
 export type ConnectionTestInput = z.input<typeof connectionTestSchema>;
 export type ActivateInput = z.input<typeof activateSchema>;
+export type DiffQueryInput = z.input<typeof diffQuerySchema>;
 /** Formas já validadas (lado servidor). */
 export type ConnectionCreate = z.output<typeof connectionCreateSchema>;
 export type ConnectionPatch = z.output<typeof connectionPatchSchema>;

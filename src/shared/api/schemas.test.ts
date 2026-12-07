@@ -6,6 +6,7 @@ import {
   connectionPatchSchema,
   consumerPatchSchema,
   createQueueSchema,
+  diffQuerySchema,
   producerPatchSchema,
   peekQuerySchema,
   publishToQueueSchema,
@@ -137,5 +138,13 @@ describe('schemas de conexão', () => {
     expect(peekQuerySchema.parse({ count: '100' })).toEqual({ count: 100 });
     expect(peekQuerySchema.safeParse({ count: '0' }).success).toBe(false);
     expect(peekQuerySchema.safeParse({ count: '101' }).success).toBe(false);
+  });
+
+  it('diff: id de conexão seguro e vhost limitado', () => {
+    expect(diffQuerySchema.parse({ with: 'prod_1' })).toEqual({ with: 'prod_1' });
+    expect(diffQuerySchema.parse({ with: 'prod', vhost: 'orders' })).toEqual({ with: 'prod', vhost: 'orders' });
+    for (const input of [{}, { with: '../etc' }, { with: 'a'.repeat(65) }, { with: 'p', vhost: '' }, { with: 'p', vhost: 'v'.repeat(256) }]) {
+      expect(diffQuerySchema.safeParse(input).success).toBe(false);
+    }
   });
 });

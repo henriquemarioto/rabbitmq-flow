@@ -147,6 +147,21 @@ describe('route()', () => {
     expect((await route(handler)(request('GET', '/api/topology', 'admin', {}))).status).toBe(200);
   });
 
+  it('adminOnly barra leitores também em leituras; audit registra leituras', async () => {
+    const handler = vi.fn(() => ({ ok: true }));
+    const diff = route(handler, { adminOnly: true, audit: true });
+    expect((await diff(request('GET', '/api/diff?with=prod', 'viewer'))).status).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
+    expect((await diff(request('GET', '/api/diff?with=prod', 'admin', {}))).status).toBe(200);
+    expect(audit.map((e) => [e.user, e.outcome, e.path])).toEqual([
+      ['bob', 'denied', '/api/diff'],
+      ['alice', 'ok', '/api/diff'],
+    ]);
+    // Sem `audit`, leituras admin-only não vão para a auditoria.
+    expect((await route(handler, { adminOnly: true })(request('GET', '/api/diagnostics', 'admin'))).status).toBe(200);
+    expect(audit).toHaveLength(2);
+  });
+
   it('erros sem código próprio não trazem code', async () => {
     const response = await route(() => {
       throw AppError.notFound(raw('x'));
