@@ -31,8 +31,9 @@ function logStartupSummary({ config, vaultKeySource }: ReturnType<typeof getCont
     const url = redactCredentials(buildAmqpUrl(env.profile, env.profile.username, env.secret.password, env.profile.heartbeat ?? config.amqpDefaults.heartbeat));
     console.info(`Environment connection: ${url} | Management API: ${env.profile.managementUrl} | vhost "${env.profile.vhost}"`);
   } else {
-    console.info('No environment connection (RABBITMQ_URL not set)');
+    console.info('No environment connection (RABBITMQ_URL not set): choose or add a connection on the home screen');
   }
+  for (const warning of config.warnings) console.warn(`⚠️  ${warning}`);
   console.info(
     `Protections: READ_ONLY=${access.readOnly} ALLOW_UNMANAGED_WRITES=${access.allowUnmanagedWrites} ` +
       `PROTECTED_RESOURCES=[${access.protectedPatterns.join(', ')}]`,

@@ -33,7 +33,7 @@ function stub(routes: Record<string, HttpResponse | Error>): HttpTransport & { u
 const healthy = {
   '/whoami': json(200, { name: 'app', tags: ['monitoring'] }),
   '/overview': json(200, { rabbitmq_version: '4.1.0' }),
-  '/vhosts/orders%2Feu': json(200, { name: 'orders/eu' }),
+  '/exchanges/orders%2Feu': json(200, { items: [{ name: 'amq.direct' }] }),
 };
 
 describe('ManagementProbe', () => {
@@ -41,7 +41,7 @@ describe('ManagementProbe', () => {
     const transport = stub(healthy);
     const result = await new ManagementProbe(() => transport).testManagement(target, 5000);
     expect(result).toMatchObject({ ok: true, failure: null, version: '4.1.0', tags: ['monitoring'], missingMonitoring: false });
-    expect(transport.urls).toContain('http://mq:15672/api/vhosts/orders%2Feu');
+    expect(transport.urls).toContain('http://mq:15672/api/exchanges/orders%2Feu?page=1&page_size=1&columns=name');
   });
 
   it('whoami sem monitoring (tags em texto, RabbitMQ 3.x) → missingMonitoring', async () => {
@@ -55,7 +55,7 @@ describe('ManagementProbe', () => {
   });
 
   it('vhost 404 → vhostNotFound', async () => {
-    const result = await new ManagementProbe(() => stub({ ...healthy, '/vhosts/orders%2Feu': json(404, { error: 'Object Not Found' }, 'Not Found') })).testManagement(
+    const result = await new ManagementProbe(() => stub({ ...healthy, '/exchanges/orders%2Feu': json(404, { error: 'Object Not Found' }, 'Not Found') })).testManagement(
       target,
       5000,
     );

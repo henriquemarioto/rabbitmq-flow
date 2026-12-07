@@ -150,3 +150,28 @@
 .dashed {
   background: repeating-linear-gradient(90deg, var(--swatch) 0 7px, var(--ink) 7px 11px);
 }
+
+/* Cabeçalho clicável da seção Playground (recolhida por padrão). */
+.sectionToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 22px 0 10px;
+  padding: 6px 10px;
+  border: var(--border-thin);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  background: var(--violet);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sectionToggle:hover {
+  transform: var(--lift);
+  box-shadow: var(--shadow);
+}

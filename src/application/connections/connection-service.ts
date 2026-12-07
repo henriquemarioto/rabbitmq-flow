@@ -1,3 +1,4 @@
+import type { Session } from '@/domain/access';
 import {
   effectiveAccess,
   ENV_CONNECTION_ID,
@@ -64,7 +65,7 @@ export class ConnectionService implements ConnectionResolver {
   constructor(private readonly deps: ConnectionServiceDeps) {}
 
   /** Tudo o que a tela inicial precisa numa chamada. */
-  page(): ConnectionsPage {
+  page(session: Session): ConnectionsPage {
     const status = this.deps.vault.status();
     const current = this.deps.active.current();
     return {
@@ -73,6 +74,7 @@ export class ConnectionService implements ConnectionResolver {
       activeVhost: current?.vhost ?? null,
       vault: { state: status.state, keySource: status.keySource },
       managementAllowed: this.deps.allowManagement,
+      session,
     };
   }
 

@@ -22,7 +22,8 @@ const VHOST = 'flow-media';
 const AMQP_URL = process.env.MEDIA_RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672';
 const MGMT = { url: process.env.MEDIA_RABBITMQ_MGMT_URL ?? 'http://localhost:15672', user: process.env.MEDIA_RABBITMQ_USER ?? 'guest', pass: process.env.MEDIA_RABBITMQ_PASS ?? 'guest' };
 const VIEWPORT = { width: 1600, height: 950 };
-const CSRF = { 'X-Requested-With': 'rabbitmq-flow' };
+// CSRF e a conexão que as escritas esperam ativa (a do `.env`, no vhost da captura).
+const CSRF = { 'X-Requested-With': 'rabbitmq-flow', 'X-Connection-Id': 'env', 'X-Connection-Vhost': encodeURIComponent(VHOST) };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -100,7 +101,7 @@ async function newPage(browser: Browser, locale: 'en' | 'pt', video?: string): P
   const context = await browser.newContext({ viewport: VIEWPORT, recordVideo: video ? { dir: video, size: VIEWPORT } : undefined });
   await context.addCookies([{ name: 'flow-locale', value: locale, url: BASE }]);
   const page = await context.newPage();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/canvas`);
   await page.locator('.react-flow__node').first().waitFor();
   await sleep(1200); // enquadramento inicial
   return page;
@@ -162,6 +163,7 @@ async function screenshots(browser: Browser): Promise<void> {
 async function demo(browser: Browser, tmp: string): Promise<void> {
   await fetch(`${BASE}/api/reset`, { method: 'POST', headers: CSRF });
   const page = await newPage(browser, 'en', tmp);
+  await page.getByRole('button', { name: /Playground/ }).click(); // a seção começa fechada
   await page.getByRole('button', { name: /Dead Letter Queue/ }).click();
   await sleep(9000);
   await select(page, 'queue:payments.dlq-1');

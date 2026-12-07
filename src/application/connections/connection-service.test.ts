@@ -6,6 +6,7 @@ import { FakeActive, FakeProbe, MemoryAppState, MemoryVault } from '@/test/conne
 import { ConnectionService, type ConnectionServiceDeps } from './connection-service';
 
 const PASSWORD = 'S3cr3t!pw';
+const ADMIN = { user: 'alice', role: 'admin' as const };
 const CA = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----';
 
 const envProfile: ConnectionProfile = {
@@ -80,7 +81,7 @@ describe('ConnectionService', () => {
     const service = build();
     service.create(input({ tls: { caPem: CA } }));
     const listed = service.list();
-    const text = JSON.stringify(service.page());
+    const text = JSON.stringify(service.page(ADMIN));
     expect(text).not.toContain(PASSWORD);
     expect(text).not.toContain('BEGIN CERTIFICATE');
     expect(text).not.toMatch(/"password"|"caPem"|"secret"/);
@@ -192,7 +193,7 @@ describe('ConnectionService', () => {
     expect(await code(() => service.vhosts({ host: 'x' }))).toBe('FORBIDDEN');
     expect(await code(() => service.resolve('c9'))).toBe('FORBIDDEN');
     expect(service.list().map((c) => c.id)).toEqual(['env']);
-    expect(service.page().managementAllowed).toBe(false);
+    expect(service.page(ADMIN).managementAllowed).toBe(false);
     await service.activate('env');
     expect(await service.vhosts({ id: 'env' })).toEqual(['/', 'orders']);
   });
@@ -213,7 +214,7 @@ describe('ConnectionService', () => {
     vault.locked = true;
     expect(await code(() => service.resolve(id))).toBe('PRECONDITION');
     expect(await code(() => service.update(id, {}))).toBe('PRECONDITION');
-    expect(service.page().vault.state).toBe('locked');
+    expect(service.page(ADMIN).vault.state).toBe('locked');
   });
 
   it('id desconhecido é 404', async () => {

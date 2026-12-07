@@ -15,7 +15,7 @@ import type {
   PublishToQueueInput,
 } from '@/shared/api/schemas';
 import type { ConsumerView, EventsPage, PeekedMessage, ProducerView, ScenarioSummary, Topology } from '@/shared/contracts';
-import { request } from './http-client';
+import { request } from '@/shared/api/http-client';
 
 const seg = encodeURIComponent;
 type Ok = { ok: true };

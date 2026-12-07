@@ -1,0 +1,28 @@
+.locales {
+  display: inline-flex;
+  border: var(--border-thin);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.locale,
+.localeActive {
+  padding: 4px 8px;
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--surface);
+}
+
+.locale + .locale,
+.locale + .localeActive,
+.localeActive + .locale {
+  border-left: var(--border-thin);
+}
+
+.localeActive {
+  background: var(--ink);
+  color: var(--surface);
+}

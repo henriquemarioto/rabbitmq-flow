@@ -1,10 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { LOCALES } from '@/i18n';
+import { ENVIRONMENT_COLOR } from '@/domain/connections';
+import { VhostPicker } from '@/features/connections';
 import { useI18n } from '@/i18n/react';
 import type { Topology } from '@/shared/contracts';
-import { Badge, Button, ButtonLink, LogoIcon, StatusDot } from '@/ui';
+import { Badge, Button, ButtonLink, LocaleSwitch, LogoIcon, StatusDot } from '@/ui';
 import type { QueueAlert } from '../../model/alerts';
 import { HelpDialog } from '../help/help-dialog';
 import { AlertsMenu } from './alerts-menu';
@@ -17,7 +18,8 @@ interface TopBarProps {
   /** Motivo do modo somente leitura, ou `null`. */
   readOnly: string | null;
   onFitView(): void;
-  onReset(): void;
+  /** O vhost ativo foi trocado pelo seletor (a tela é remontada para ele). */
+  onVhostSwitched(vhost: string): void;
   alerts: readonly QueueAlert[];
   onFocusNode(nodeId: string): void;
   /** Link de download da exportação (com o filtro atual). */
@@ -25,11 +27,12 @@ interface TopBarProps {
   onImport(file: File): void;
 }
 
-export function TopBar({ topology, online, busy, readOnly, onFitView, onReset, alerts, onFocusNode, exportHref, onImport }: TopBarProps) {
+export function TopBar({ topology, online, busy, readOnly, onFitView, onVhostSwitched, alerts, onFocusNode, exportHref, onImport }: TopBarProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const managementUrl = topology?.settings.managementUiUrl ?? null;
   const [helpOpen, setHelpOpen] = useState(false);
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
+  const connection = topology?.settings.connection ?? null;
   const connected = online && !!topology?.connected;
   const status = t(!online ? 'topbar.offline' : connected ? 'topbar.connected' : 'topbar.waiting');
   const totals = topology?.queues.reduce((acc, q) => ({ ready: acc.ready + q.ready, unacked: acc.unacked + q.unacked }), { ready: 0, unacked: 0 });
@@ -56,7 +59,7 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset, a
         {topology && <AlertsMenu alerts={alerts} onFocus={onFocusNode} />}
         {readOnly && (
           <Badge color="yellow" title={readOnly}>
-            {t('topbar.readOnly')}
+            {t(connection?.readOnlySource === 'connection' ? 'topbar.readOnlyConnection' : 'topbar.readOnly')}
           </Badge>
         )}
         {topology && topology.session.user !== 'anonymous' && (
@@ -64,28 +67,27 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset, a
             {topology.session.user} · {t(topology.session.role === 'viewer' ? 'topbar.roleViewer' : 'topbar.roleAdmin')}
           </Badge>
         )}
-        {topology && (
-          <Badge mono tone="outline" title="Virtual host">
-            vhost {topology.settings.vhost}
-          </Badge>
+        {topology && connection && (
+          <>
+            <Badge color={ENVIRONMENT_COLOR[connection.environment]} title={t(`environment.${connection.environment}`)}>
+              {connection.name}
+            </Badge>
+            <VhostPicker
+              connectionId={connection.id}
+              vhost={topology.settings.vhost}
+              disabled={busy || topology.session.role === 'viewer'}
+              onSwitched={onVhostSwitched}
+            />
+          </>
         )}
         <span className={styles.connection}>
           <StatusDot state={connected ? 'on' : 'off'} />
           {status}
         </span>
-        <div className={styles.locales} role="group" aria-label={t('topbar.language')}>
-          {LOCALES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={option === locale ? styles.localeActive : styles.locale}
-              aria-pressed={option === locale}
-              onClick={() => setLocale(option)}
-            >
-              {option.toUpperCase()}
-            </button>
-          ))}
-        </div>
+        <LocaleSwitch />
+        <ButtonLink size="sm" href="/" title={t('topbar.connectionsTitle')}>
+          {t('topbar.connections')}
+        </ButtonLink>
         <Button size="sm" onClick={() => setHelpOpen(true)}>
           {t('topbar.help')}
         </Button>
@@ -113,15 +115,6 @@ export function TopBar({ topology, online, busy, readOnly, onFitView, onReset, a
         />
         <Button size="sm" variant="accent" onClick={onFitView}>
           {t('topbar.fit')}
-        </Button>
-        <Button
-          size="sm"
-          variant="dark"
-          onClick={onReset}
-          disabled={busy || !!readOnly}
-          title={readOnly ?? t('topbar.resetTitle')}
-        >
-          {t('topbar.reset')}
         </Button>
       </div>
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}

@@ -31,7 +31,7 @@ type Call = (path: string, notFound?: ConnectionFailure) => Promise<unknown>;
 
 /**
  * Testa a Management API de uma conexão: credenciais (`/api/whoami`), versão (`/api/overview`)
- * e acesso ao vhost (`/api/vhosts/<vhost>`). Fala direto com o transporte HTTP (e não com o
+ * e acesso ao vhost (`/api/exchanges/<vhost>`). Fala direto com o transporte HTTP (e não com o
  * `ManagementClient`) porque precisa do status HTTP para classificar a falha.
  */
 export class ManagementProbe implements Pick<ConnectionProbe, 'testManagement' | 'listVhosts'> {
@@ -43,7 +43,10 @@ export class ManagementProbe implements Pick<ConnectionProbe, 'testManagement' |
     let tags: string[] = [];
     try {
       tags = readTags(await call('/whoami', 'unknown'));
-      const [overview] = await Promise.all([call('/overview', 'unknown'), call(`/vhosts/${encodeURIComponent(target.vhost)}`, 'vhostNotFound')]);
+      // `/api/vhosts/<vhost>` é só para administradores; listar uma exchange do vhost vale para qualquer usuário
+      // com acesso a ele, e responde 404 quando o vhost não existe ou o usuário não tem permissão.
+      const vhostCheck = `/exchanges/${encodeURIComponent(target.vhost)}?page=1&page_size=1&columns=name`;
+      const [overview] = await Promise.all([call('/overview', 'unknown'), call(vhostCheck, 'vhostNotFound')]);
       const version = isRecord(overview) && typeof overview.rabbitmq_version === 'string' ? overview.rabbitmq_version : null;
       const missingMonitoring = !tags.includes('monitoring') && !tags.includes('administrator');
       return { ok: true, failure: null, detail: null, latencyMs: Date.now() - started, version, tags, missingMonitoring };

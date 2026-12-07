@@ -1,7 +1,9 @@
 'use client';
 
 import { ReactFlowProvider, useReactFlow, type OnBeforeDelete } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { setConnectionErrorListener, setViewedConnection } from '@/shared/api/http-client';
 import type { AppEvent } from '@/shared/contracts';
 import { useI18n } from '@/i18n/react';
 import { cn, ToastProvider, useToast } from '@/ui';
@@ -20,6 +22,7 @@ import { useEventFeed } from '../hooks/use-event-feed';
 import { usePlaygroundGraph } from '../hooks/use-playground-graph';
 import { useViewFilter } from '../hooks/use-view-filter';
 import { useScenarios } from '../hooks/use-scenarios';
+import { useViewedConnection } from '../hooks/use-viewed-connection';
 import { buildAccess } from '../model/access';
 import { collectAlerts } from '../model/alerts';
 import type { FlowEdge, PlaygroundNode } from '../model/graph-types';
@@ -38,23 +41,40 @@ import { TopBar } from './top-bar/top-bar';
 /** Margens do enquadramento: o resumo do broker (canto superior esquerdo) e a busca (topo) não cobrem nós. */
 const FIT_VIEW = { padding: { top: '130px', left: '220px', right: '40px', bottom: '40px' }, duration: 400, maxZoom: 1 } as const;
 
-/** Ponto de entrada da feature: provê toasts, diálogos e o contexto do React Flow. */
+/**
+ * Ponto de entrada da feature (rota `/canvas`): provê toasts, diálogos e o contexto do React Flow.
+ * Sem conexão ativa, volta para a tela de conexões. Quando a conexão ou o vhost muda, a área de
+ * trabalho é remontada do zero (canvas, log de eventos e cursores recomeçam para a conexão nova).
+ */
 export function Playground() {
+  const router = useRouter();
+  const [generation, setGeneration] = useState(0);
+  const remount = useCallback(() => setGeneration((n) => n + 1), []);
+
+  useEffect(() => {
+    setConnectionErrorListener((code) => (code === 'NO_CONNECTION' ? router.replace('/') : remount()));
+    return () => {
+      setConnectionErrorListener(null);
+      setViewedConnection(null);
+    };
+  }, [router, remount]);
+
   return (
     <ToastProvider>
       <DialogProvider>
         <ReactFlowProvider>
-          <Workspace />
+          <Workspace key={generation} onConnectionChanged={remount} />
         </ReactFlowProvider>
       </DialogProvider>
     </ToastProvider>
   );
 }
 
-function Workspace() {
+function Workspace({ onConnectionChanged }: { onConnectionChanged(): void }) {
   const view = useViewFilter();
   const graph = usePlaygroundGraph(view.applied);
   const { topology } = graph;
+  useViewedConnection(topology, onConnectionChanged);
   const notify = useToast();
   const { f } = useI18n();
   const access = useMemo(() => buildAccess(topology, f), [topology, f]);
@@ -124,7 +144,10 @@ function Workspace() {
             busy={busy}
             readOnly={access.readOnly}
             onFitView={fit}
-            onReset={() => void resetAll()}
+            onVhostSwitched={(vhost) => {
+              if (topology) setViewedConnection({ id: topology.settings.connection.id, vhost });
+              onConnectionChanged();
+            }}
             alerts={alerts}
             onFocusNode={focusNode}
             exportHref={playgroundApi.exportUrl(filterQuery(view.applied))}
@@ -138,6 +161,7 @@ function Workspace() {
             readOnly={access.readOnly}
             onCreate={(kind) => void createNode(kind)}
             onLoadScenario={(s) => void loadScenario(s.key, f(s.title))}
+            onReset={() => void resetAll()}
           />
         </div>
         <main className={styles.canvas}>

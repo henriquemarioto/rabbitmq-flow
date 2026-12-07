@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { cn } from '../cn';
 import styles from './modal.module.css';
 
 export interface ModalProps {
@@ -11,9 +12,11 @@ export interface ModalProps {
   onClose(): void;
   /** Quando informado, o conteúdo vira um <form>. */
   onSubmit?(event: FormEvent<HTMLFormElement>): void;
+  /** `lg` para formulários longos (ex.: conexão). */
+  size?: 'md' | 'lg';
 }
 
-export function Modal({ title, subtitle, children, footer, onClose, onSubmit }: ModalProps) {
+export function Modal({ title, subtitle, children, footer, onClose, onSubmit, size = 'md' }: ModalProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -34,11 +37,11 @@ export function Modal({ title, subtitle, children, footer, onClose, onSubmit }: 
   return (
     <div className={styles.backdrop} onMouseDown={onClose}>
       {onSubmit ? (
-        <form role="dialog" aria-modal className={styles.modal} onMouseDown={(e) => e.stopPropagation()} onSubmit={onSubmit}>
+        <form role="dialog" aria-modal className={cn(styles.modal, size === 'lg' && styles.large)} onMouseDown={(e) => e.stopPropagation()} onSubmit={onSubmit}>
           {content}
         </form>
       ) : (
-        <div role="dialog" aria-modal className={styles.modal} onMouseDown={(e) => e.stopPropagation()}>
+        <div role="dialog" aria-modal className={cn(styles.modal, size === 'lg' && styles.large)} onMouseDown={(e) => e.stopPropagation()}>
           {content}
         </div>
       )}

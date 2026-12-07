@@ -4,7 +4,7 @@ import { format, raw, type Message } from '@/i18n';
  * Erros de negócio. Cada camada externa decide como representá-los
  * (ex.: a camada HTTP traduz `code` para status code e `detail` para o idioma do usuário).
  */
-export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'PRECONDITION' | 'FORBIDDEN' | 'UPSTREAM' | 'NO_CONNECTION';
+export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'PRECONDITION' | 'FORBIDDEN' | 'UPSTREAM' | 'NO_CONNECTION' | 'CONNECTION_CHANGED';
 
 /**
  * Marca global: o mesmo módulo pode ser carregado em mais de um bundle (ex.: instrumentation
@@ -49,6 +49,11 @@ export class AppError extends Error {
   /** Nenhuma conexão ativa: a interface volta para a tela de conexões. */
   static noConnection(detail: Message): AppError {
     return new AppError('NO_CONNECTION', detail);
+  }
+
+  /** A escrita foi feita para outra conexão (ou vhost) que não a ativa: a interface recarrega. */
+  static connectionChanged(detail: Message): AppError {
+    return new AppError('CONNECTION_CHANGED', detail);
   }
 }
 

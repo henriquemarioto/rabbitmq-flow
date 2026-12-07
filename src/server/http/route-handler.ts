@@ -7,6 +7,7 @@ import { AppError, isAppError, type ErrorCode } from '@/domain/shared/errors';
 import { format, isMessageKey, LOCALE_COOKIE, msg, resolveLocale, translate, type Locale } from '@/i18n';
 import type { ConnectionSession } from '@/application/connections/connection-session';
 import { redactCredentials } from '@/domain/connections';
+import { CONNECTION_ID_HEADER, CONNECTION_VHOST_HEADER } from '@/shared/api/headers';
 import type { ApiErrorBody } from '@/shared/contracts';
 import { getContainer, type Container } from '../container';
 import { readSession } from './request-guard';
@@ -18,6 +19,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   FORBIDDEN: 403,
   UPSTREAM: 502,
   NO_CONNECTION: 409,
+  CONNECTION_CHANGED: 409,
 };
 
 interface BaseContext<P> {
@@ -53,15 +55,37 @@ type RouteSegment<P> = { params: Promise<P> };
 
 /**
  * Adapta um caso de uso do broker a um Route Handler do Next.js:
- * exige uma conexão ativa (senão 409 `NO_CONNECTION`), aplica o modo leitura dela em escritas,
+ * exige uma conexão ativa (senão 409 `NO_CONNECTION`), exige que escritas venham para a conexão
+ * que o cliente está vendo (senão 409 `CONNECTION_CHANGED`), aplica o modo leitura dela em escritas,
  * serializa a resposta e traduz erros em status HTTP.
  */
 export function route<P = Record<string, never>>(handler: Handler<HandlerContext<P>>, options: RouteOptions = {}) {
   return handle<P>(options, ({ conn, ...ctx }, writes) => {
     if (!conn) throw AppError.noConnection(msg('connection.noneActive'));
+    if (writes) assertSameConnection(ctx.request, conn);
     if (writes && !options.allowInReadOnly) conn.guard.assertWritable();
     return handler({ ...ctx, conn });
   });
+}
+
+/**
+ * Outra aba (ou outro usuário) pode ter trocado a conexão ou o vhost ativo: uma escrita pensada
+ * para o broker de teste nunca pode cair no de produção. O cliente diz qual conexão está vendo;
+ * sem os headers, ou com outra conexão, a escrita é recusada.
+ */
+function assertSameConnection(request: Request, conn: ConnectionSession): void {
+  const id = request.headers.get(CONNECTION_ID_HEADER);
+  const vhost = decodeHeader(request.headers.get(CONNECTION_VHOST_HEADER));
+  if (id !== conn.id || vhost !== conn.vhost) throw AppError.connectionChanged(msg('connection.changed'));
+}
+
+function decodeHeader(value: string | null): string | null {
+  if (value === null) return null;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -152,8 +176,8 @@ function toErrorResponse(error: unknown, locale: Locale): Response {
   }
   if (isAppError(error)) {
     const body: ApiErrorBody = { error: format(locale, error.detail) };
-    // A interface volta para a tela de conexões quando não há conexão ativa.
-    if (error.code === 'NO_CONNECTION') body.code = 'NO_CONNECTION';
+    // A interface volta para a tela de conexões (sem conexão) ou recarrega (conexão trocada).
+    if (error.code === 'NO_CONNECTION' || error.code === 'CONNECTION_CHANGED') body.code = error.code;
     return json(body, STATUS_BY_CODE[error.code]);
   }
   // Erros inesperados podem carregar detalhes internos: o cliente recebe uma mensagem genérica,

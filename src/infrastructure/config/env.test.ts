@@ -10,8 +10,16 @@ function amqpUrlOf(config: AppConfig): string {
 }
 
 describe('loadConfig', () => {
-  it('usa padrões locais', () => {
+  it('sem RABBITMQ_URL não há conexão do .env (e variáveis órfãs geram aviso)', () => {
     const config = loadConfig({});
+    expect(config.envConnection).toBeNull();
+    expect(config.warnings).toEqual([]);
+    expect(config.allowConnectionManagement).toBe(true);
+    expect(loadConfig({ RABBITMQ_VHOST: 'x', RABBITMQ_PASS: 'secret' }).warnings).toEqual(['RABBITMQ_VHOST, RABBITMQ_PASS ignored: RABBITMQ_URL is not set']);
+  });
+
+  it('URL sem credenciais usa os padrões do RabbitMQ', () => {
+    const config = loadConfig({ RABBITMQ_URL: 'amqp://localhost:5672' });
     expect(amqpUrlOf(config)).toBe('amqp://guest:guest@localhost:5672/%2F?heartbeat=30');
     expect(config.envConnection?.profile).toMatchObject({ id: 'env', source: 'env', environment: 'dev', managementUrl: 'http://localhost:15672', vhost: '/', username: 'guest' });
     expect(config.envConnection?.secret).toEqual({ password: 'guest', managementUser: 'guest', managementPassword: 'guest' });
@@ -51,7 +59,7 @@ describe('loadConfig', () => {
   });
 
   it('lê flags de proteção (globais e padrão da conexão do .env)', () => {
-    const config = loadConfig({ READ_ONLY: 'true', ALLOW_UNMANAGED_WRITES: '0', PROTECTED_RESOURCES: 'orders.*, audit' });
+    const config = loadConfig({ RABBITMQ_URL: 'amqp://h', READ_ONLY: 'true', ALLOW_UNMANAGED_WRITES: '0', PROTECTED_RESOURCES: 'orders.*, audit' });
     expect(config.globalAccess).toEqual({ readOnly: true, allowUnmanagedWrites: false, protectedPatterns: ['orders.*', 'audit'] });
     expect(config.envConnection?.profile.settings).toEqual({ readOnly: true, allowUnmanagedWrites: false, protectedPatterns: ['orders.*', 'audit'] });
     expect(() => loadConfig({ READ_ONLY: 'talvez' })).toThrow(ConfigError);

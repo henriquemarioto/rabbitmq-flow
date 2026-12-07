@@ -126,6 +126,8 @@ export interface ConnectionsPage {
   vault: { state: 'ok' | 'empty' | 'locked'; keySource: 'env' | 'file' };
   /** ALLOW_CONNECTION_MANAGEMENT: criar, editar, apagar e testar conexões. */
   managementAllowed: boolean;
+  /** Quem está vendo (o leitor não ativa nem gerencia conexões). */
+  session: Session;
 }
 
 export interface VhostList {
@@ -133,7 +135,7 @@ export interface VhostList {
 }
 
 /** Códigos de erro que a interface trata de forma específica. */
-export type ApiErrorCode = 'NO_CONNECTION';
+export type ApiErrorCode = 'NO_CONNECTION' | 'CONNECTION_CHANGED';
 
 export interface ApiErrorBody {
   error: string;

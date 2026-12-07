@@ -32,7 +32,8 @@ const optional = z
   .transform((v) => (v?.trim() ? v.trim() : undefined));
 
 const schema = z.object({
-  RABBITMQ_URL: z.string().trim().default('amqp://guest:guest@localhost:5672'),
+  // Sem padrão: sem RABBITMQ_URL não há conexão do `.env` e o app abre na tela de conexões.
+  RABBITMQ_URL: optional,
   RABBITMQ_VHOST: optional,
   RABBITMQ_MGMT_URL: optional.pipe(z.url().optional()),
   RABBITMQ_USER: optional,
@@ -90,6 +91,8 @@ export interface AppConfig {
   vaultKey: Buffer | null;
   /** Permite criar, editar, apagar e testar conexões (ALLOW_CONNECTION_MANAGEMENT). */
   allowConnectionManagement: boolean;
+  /** Avisos de configuração para o log de inicialização (sem segredos). */
+  warnings: string[];
 }
 
 export class ConfigError extends Error {
@@ -114,8 +117,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   };
   const auth = resolveAuth(parsed);
 
+  const warnings: string[] = [];
+  const orphans = ENV_CONNECTION_VARIABLES.filter((name) => parsed[name] !== undefined);
+  if (!parsed.RABBITMQ_URL && orphans.length) warnings.push(`${orphans.join(', ')} ignored: RABBITMQ_URL is not set`);
+
   return {
-    envConnection: resolveEnvConnection(parsed, globalAccess),
+    envConnection: parsed.RABBITMQ_URL ? resolveEnvConnection(parsed.RABBITMQ_URL, parsed, globalAccess) : null,
     globalAccess,
     amqpDefaults: { heartbeat: parsed.RABBITMQ_HEARTBEAT, connectionName: parsed.RABBITMQ_CONNECTION_NAME },
     managementDefaults: { timeoutMs: parsed.RABBITMQ_MGMT_TIMEOUT_MS, cacheMs: parsed.RABBITMQ_MGMT_CACHE_MS },
@@ -126,15 +133,19 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     dataDir: path.resolve(parsed.DATA_DIR),
     vaultKey: parseVaultKey(parsed.CONNECTIONS_ENCRYPTION_KEY),
     allowConnectionManagement: parsed.ALLOW_CONNECTION_MANAGEMENT,
+    warnings,
   };
 }
+
+/** Variáveis que só fazem sentido junto com RABBITMQ_URL. */
+const ENV_CONNECTION_VARIABLES = ['RABBITMQ_VHOST', 'RABBITMQ_MGMT_URL', 'RABBITMQ_USER', 'RABBITMQ_PASS', 'MANAGEMENT_UI_URL'] as const;
 
 /**
  * Conexão do `.env`. A URL AMQP é a fonte da verdade para host, credenciais e vhost;
  * a Management API herda esses valores, a menos que sejam sobrescritos (RABBITMQ_MGMT_URL, RABBITMQ_USER/PASS).
  */
-function resolveEnvConnection(parsed: z.output<typeof schema>, globalAccess: GlobalAccess): EnvConnection {
-  const amqp = parseAmqpUrl(parsed.RABBITMQ_URL);
+function resolveEnvConnection(rabbitmqUrl: string, parsed: z.output<typeof schema>, globalAccess: GlobalAccess): EnvConnection {
+  const amqp = parseAmqpUrl(rabbitmqUrl);
   if (!amqp.ok) throw new ConfigError(`RABBITMQ_URL: ${format('en', amqp.error)}`);
   const { scheme, host, port, heartbeat } = amqp.value;
   const vhost = resolveVhost(amqp.value.vhost, parsed.RABBITMQ_VHOST);
