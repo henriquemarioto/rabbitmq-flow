@@ -140,6 +140,7 @@ npm run dev                   # http://localhost:3000
 | `npm run typecheck` | Checagem de tipos (TypeScript strict)      |
 | `npm run lint`      | ESLint (regras do Next + TypeScript)       |
 | `npm run e2e`       | Testes de interface (Playwright), após o build |
+| `npm run docs:check` | Verifica o padrão e os links da documentação em `docs/` |
 | `npm run media`     | Regera as imagens e o GIF de `docs/images` (após o build; precisa de ffmpeg) |
 
 Os testes de interface (`e2e/`) sobem o dashboard numa porta própria (3210) contra o RabbitMQ local, dentro de um vhost temporário `flow-e2e` que é criado e apagado a cada execução — nada fora dele é tocado. Na primeira vez, instale o navegador com `npx playwright install chromium`. Para outro broker: `E2E_RABBITMQ_URL`, `E2E_RABBITMQ_MGMT_URL`, `E2E_RABBITMQ_USER`, `E2E_RABBITMQ_PASS`.
@@ -231,6 +232,11 @@ Detalhes do RabbitMQ:
 - As taxas (msg/s) são calculadas no servidor a partir dos contadores da Management API com relógio monotônico (em WSL/VMs o relógio do host pode oscilar e zerar as taxas do RabbitMQ).
 - Contagens de mensagens vêm em tempo real via AMQP (`checkQueue`) e do próprio consumer (inflight), já que a Management API só atualiza a cada poucos segundos.
 - Producers, consumers, posições dos nós e o registro de recursos criados pelo app ficam em `data/state.json` (volume `app-data` no Docker), gravado de forma atômica.
+
+## Documentação
+
+A documentação completa (funcionalidades, requisitos, arquitetura e ADRs, tecnologia, API, configuração, segurança,
+operação e fluxo de desenvolvimento) está em [docs/](docs/README.md) (em inglês).
 
 ## Contribuindo
 

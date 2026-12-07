@@ -140,6 +140,7 @@ npm run dev                   # http://localhost:3000
 | `npm run typecheck` | Type checking (strict TypeScript)              |
 | `npm run lint`      | ESLint (Next + TypeScript rules)               |
 | `npm run e2e`       | Browser tests (Playwright), after the build    |
+| `npm run docs:check` | Checks the docs standard and links in `docs/` |
 | `npm run media`     | Regenerates the images and GIF in `docs/images` (after the build; needs ffmpeg) |
 
 The browser tests (`e2e/`) start the dashboard on its own port (3210) against the local RabbitMQ, inside a temporary `flow-e2e` vhost that is created and deleted on every run; nothing outside it is touched. The first time, install the browser with `npx playwright install chromium`. For another broker: `E2E_RABBITMQ_URL`, `E2E_RABBITMQ_MGMT_URL`, `E2E_RABBITMQ_USER`, `E2E_RABBITMQ_PASS`.
@@ -232,6 +233,11 @@ RabbitMQ details:
 - Rates (msg/s) are computed on the server from Management API counters with a monotonic clock (on WSL/VMs the host clock can drift and zero out RabbitMQ's own rates).
 - Message counts come in real time over AMQP (`checkQueue`) and from the consumer itself (inflight), since the Management API only refreshes every few seconds.
 - Producers, consumers, node positions and the registry of resources created by the app live in `data/state.json` (the `app-data` volume in Docker), written atomically.
+
+## Documentation
+
+The full documentation (features, requirements, architecture and ADRs, technology, API, configuration, security,
+operations and development workflow) is in [docs/](docs/README.md).
 
 ## Contributing
 

@@ -14,12 +14,16 @@ npm run dev                     # http://localhost:3000
 Before opening a PR:
 
 ```bash
-npm run lint && npm run typecheck && npm test
+npm run lint && npm run typecheck && npm test && npm run docs:check
 # UI changes: also the end-to-end tests (needs the local RabbitMQ)
 npm run build && npm run e2e
 ```
 
 If your change affects how the dashboard looks, regenerate the README images with `npm run media` (needs ffmpeg).
+
+The full developer documentation lives in [docs/](docs/README.md): start with
+[Getting started](docs/development/getting-started.md), [Conventions](docs/development/conventions.md),
+[Testing](docs/development/testing.md) and [Workflow](docs/development/workflow.md).
 
 ## Commits and pull requests
 
@@ -34,7 +38,7 @@ If your change affects how the dashboard looks, regenerate the README images wit
 
 ## Architecture and conventions
 
-- Clean Architecture (see the **Architecture** section of the README): `domain` depends on nothing; `application`
+- Clean Architecture (see [docs/architecture/overview.md](docs/architecture/overview.md)): `domain` depends on nothing; `application`
   only on `domain` and the ports; infrastructure implements the ports.
 - **Every operation that changes the broker goes through the `AccessGuard`** (`src/application/access`). New routes
   that write to the broker must respect `READ_ONLY`, external resources and `PROTECTED_RESOURCES`, and have tests
@@ -47,3 +51,11 @@ If your change affects how the dashboard looks, regenerate the README images wit
   (a test checks that both dictionaries have the same keys and placeholders). Server errors and log events carry
   a `{ key, params }` message, translated at the edge.
 - Code comments are in Portuguese.
+
+## Documentation
+
+- Documentation is part of the change: a PR that alters behavior, an endpoint, a variable, a dependency or the
+  architecture updates the matching files in `docs/` in the same PR (find them with `grep -rl "<changed path>" docs/`).
+- Every document follows [docs/documentation-guide.md](docs/documentation-guide.md) (front matter, one H1, *Related
+  documents* last); `npm run docs:check` verifies it and the links, and CI runs it.
+- New or reversed architectural decisions get an ADR in `docs/architecture/decisions/`.
