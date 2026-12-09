@@ -9,7 +9,7 @@ sources:
   - src/application/connections/active-connection-manager.ts
   - src/instrumentation.ts
   - src/proxy.ts
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # Architecture overview
@@ -134,6 +134,22 @@ flowchart TB
   `domain/broker`, `shared/contracts`, `shared/api/schemas`), never server code.
 
 The reasoning is recorded in [ADR-0001](decisions/0001-clean-architecture.md).
+
+## Design principles
+
+- **Single responsibility:** each service or component has one reason to change; for example `ConsumerWorker`
+  only handles deliveries, while `ConsumerService` orchestrates the consumer lifecycle.
+- **Dependency inversion and open/closed:** use cases depend on ports (`BrokerAdmin`, `MessageBus`, `Scheduler`…),
+  so replacing the Management API with another source, or the JSON state with a database, does not touch them. New
+  scenarios are data in the catalog (`src/application/scenarios/catalog.ts`).
+- **Interface segregation:** small role interfaces next to their users (`InflightTracker`,
+  `QueueDeletionListener`; see [Backend](backend.md)).
+- **Validation at the edge:** every HTTP input goes through the zod schemas in `src/shared/api/schemas.ts`; domain
+  errors (`AppError`) become HTTP status codes (see [Cross-cutting concerns](#cross-cutting-concerns)).
+- **Messages as data:** errors and log events carry a translation key plus parameters, translated at the edge into
+  the user's language ([Internationalization](../reference/i18n.md)).
+- **Testability:** time, randomness and ids are injected, and services are tested with the doubles in `src/test`
+  ([Testing](../development/testing.md)).
 
 ## Source tree
 
