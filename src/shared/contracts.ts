@@ -160,6 +160,8 @@ export interface ConnectionSummary {
   hasPassword: boolean;
   /** ISO 8601; `null` = nunca usada. */
   lastUsedAt: string | null;
+  /** Último vhost aberto nesta conexão (a tela inicial reabre nele); `null` = o configurado. */
+  lastVhost: string | null;
   active: boolean;
 }
 

@@ -2,6 +2,7 @@
 
 import type { NodeProps } from '@xyflow/react';
 import { memo } from 'react';
+import { exchangeTypeName } from '@/domain/broker';
 import { useI18n } from '@/i18n/react';
 import { Badge, ExchangeIcon } from '@/ui';
 import { HANDLES } from '../../../model/connection-rules';
@@ -21,7 +22,7 @@ export const ExchangeNode = memo(function ExchangeNode({ data: { exchange, manag
       title={exchange.name}
       selected={selected}
       active={exchange.rateIn > 0}
-      badge={<Badge mono>{exchange.type}</Badge>}
+      badge={<Badge mono>{exchangeTypeName(exchange)}</Badge>}
     >
       <Port type="target" side="left" id={HANDLES.in} color={NODE_COLORS.exchange} />
       <div className={`${s.stats} ${s.small}`}>

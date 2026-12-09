@@ -182,7 +182,8 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
   const [healthOpen, setHealthOpen] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
   // Saúde, diff e definitions.json são só para administradores (o servidor também recusa leitores).
-  const isAdmin = topology?.session.role !== 'viewer';
+  // Sem topologia carregada ainda não se sabe o papel: nada de liberar ações de administrador.
+  const isAdmin = topology?.session.role === 'admin';
   const tools = useMemo<PlaygroundTools>(
     () => ({
       openRoutingTester: showRouting,

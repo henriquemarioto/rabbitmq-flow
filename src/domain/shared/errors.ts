@@ -64,3 +64,9 @@ export const isAppError = (value: unknown): value is AppError =>
 export const errorMessage = (error: unknown): Message =>
   isAppError(error) ? error.detail : raw((error as Error)?.message ?? String(error));
 
+
+/**
+ * A conexão AMQP foi fechada de propósito (troca de conexão ou desligamento).
+ * Não é falha do usuário: quem recebe não deve desfazer a intenção gravada (running/autoStart).
+ */
+export const isConnectionClosed = (error: unknown): boolean => isAppError(error) && error.detail.key === 'connection.closed';

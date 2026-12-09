@@ -26,7 +26,10 @@ export function CodeDialog({ target, onClose }: { target: CodegenTarget; onClose
   const codeRef = useRef<HTMLPreElement>(null);
   const name = target.kind === 'queue' ? target.queue.name : target.exchange.name;
   const policy = target.kind === 'queue' ? target.queue.policy : null;
-  const code = generateDeclaration(target, language, policy ? { policy: t('codegen.policyComment', { policy }) } : {});
+  const code = generateDeclaration(target, language, {
+    ...(policy ? { policy: t('codegen.policyComment', { policy }) } : {}),
+    internalUnsupported: t('codegen.internalUnsupported'),
+  });
   const hasBindingArgs = target.bindings.some((b) => Object.keys(b.arguments).length > 0);
 
   const choose = (next: CodegenLanguage) => {

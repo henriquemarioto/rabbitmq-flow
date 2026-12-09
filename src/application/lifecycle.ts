@@ -15,8 +15,17 @@ export interface LifecycleDeps {
 /** Inicialização da simulação: conecta ao broker e retoma o que estava rodando. */
 export class ApplicationLifecycle {
   private started: Promise<void> | null = null;
+  private stopped = false;
 
   constructor(private readonly deps: LifecycleDeps) {}
+
+  /**
+   * Marca a sessão como descartada: um boot ainda em andamento (conexão ou retomada pendente)
+   * não retoma mais nada nem grava estado depois disso. Chamado antes de suspender a simulação.
+   */
+  stop(): void {
+    this.stopped = true;
+  }
 
   start(): Promise<void> {
     if (!this.started) {
@@ -38,7 +47,7 @@ export class ApplicationLifecycle {
       },
       onReconnected: () => {
         events.record({ type: 'info', source: 'broker', message: msg('event.amqpRestored') });
-        if (!readOnly) void consumers.resume();
+        if (!readOnly && !this.stopped) void consumers.resume();
       },
       onReturned: (message) => {
         events.record({
@@ -49,11 +58,14 @@ export class ApplicationLifecycle {
         });
       },
     });
+    // Cada `await` é um ponto em que a sessão pode ter sido descartada (troca de conexão).
+    if (this.stopped) return;
     if (readOnly) {
       events.record({ type: 'info', source: 'admin', message: msg('event.readOnlyNoResume') });
       return;
     }
     await consumers.resume();
+    if (this.stopped) return;
     producers.resume();
   }
 }

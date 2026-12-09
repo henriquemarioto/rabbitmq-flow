@@ -10,6 +10,8 @@ export type CodegenTarget = { kind: 'queue'; queue: Queue; bindings: readonly Bi
 export interface CodegenNotes {
   /** Fila com policy: os ajustes dela não viram argumentos. */
   policy?: string;
+  /** Exchange interna em linguagem cujo cliente não declara exchanges internas (.NET). */
+  internalUnsupported?: string;
 }
 
 /** Forma neutra de linguagem do que será emitido. */
@@ -23,7 +25,8 @@ export interface QueueDecl {
 
 export interface ExchangeDecl {
   name: string;
-  type: Exchange['type'];
+  /** Tipo real no broker: um dos quatro nativos ou um de plugin (ex.: `x-delayed-message`). */
+  type: string;
   durable: boolean;
   autoDelete: boolean;
   internal: boolean;
@@ -44,6 +47,8 @@ export interface Declarations {
   bindings: BindingDecl[];
   /** Comentário de policy (só para filas com policy). */
   policyNote?: string;
+  /** Aviso de exchange interna que o cliente não consegue declarar (.NET). */
+  internalNote?: string;
 }
 
 export type Renderer = (decl: Declarations) => string;

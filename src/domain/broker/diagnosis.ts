@@ -1,5 +1,5 @@
 import type { DrainEstimate } from './queue-trend';
-import type { Queue } from './queue';
+import { isUnboundedQueue, type Queue } from './queue';
 
 /**
  * Diagnóstico de uma fila: problemas prováveis com explicação (o texto fica no i18n,
@@ -41,9 +41,6 @@ export function diagnoseQueue(queue: Queue, ctx: DiagnosisContext): QueueDiagnos
   // Sem prefetch e com ack manual, o broker empurra tudo para o consumer (memória e redistribuição ruins).
   if (ctx.consumers.some((c) => c.prefetch === 0 && c.ackRequired)) result.push({ kind: 'prefetchUnlimited', severity: 'warning' });
   if (!isDeadLetter && !queue.deadLetterExchange) result.push({ kind: 'noDeadLetter', severity: 'info' });
-  if (queue.messageTtl === null && queue.maxLength === null && !hasMaxLengthBytes(queue)) result.push({ kind: 'unbounded', severity: 'info' });
+  if (isUnboundedQueue(queue)) result.push({ kind: 'unbounded', severity: 'info' });
   return result;
 }
-
-/** `x-max-length-bytes` também limita a fila (não há campo próprio em `Queue`). */
-const hasMaxLengthBytes = (queue: Queue) => typeof queue.arguments['x-max-length-bytes'] === 'number';

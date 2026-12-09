@@ -174,6 +174,15 @@ describe('ActiveConnectionManager', () => {
     await expect(build().activate('nope')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
+  it('ativação com id desconhecido mantém a sessão anterior funcionando', async () => {
+    const manager = build();
+    await manager.activate('a', 'v1');
+    await expect(manager.activate('nope')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(manager.current()).toMatchObject({ id: 'a', vhost: 'v1' });
+    expect(factory.calls).not.toContain('dispose a@v1');
+    expect(appState.state.active).toEqual({ id: 'a', vhost: 'v1' });
+  });
+
   it('reloadIfActive recria só a conexão ativa, no mesmo vhost', async () => {
     const manager = build();
     await manager.activate('a', 'v1');

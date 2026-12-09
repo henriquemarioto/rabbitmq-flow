@@ -1,3 +1,4 @@
+import { exchangeTypeName } from '@/domain/broker';
 import { renderDotnet } from './dotnet';
 import { renderGo } from './go';
 import { renderJava } from './java';
@@ -37,13 +38,16 @@ function declarations(target: CodegenTarget, notes: CodegenNotes): Declarations 
     return {
       queue: { name: q.name, durable: q.durable, autoDelete: q.autoDelete, exclusive: q.exclusive, arguments: Object.entries(q.arguments) },
       bindings,
-      // Uma linha só: quebras no texto virariam código fora do comentário.
-      ...(q.policy && notes.policy ? { policyNote: notes.policy.replace(/[\r\n\u2028\u2029]+/g, ' ') } : {}),
+      ...(q.policy && notes.policy ? { policyNote: oneLine(notes.policy) } : {}),
     };
   }
   const e = target.exchange;
   return {
-    exchange: { name: e.name, type: e.type, durable: e.durable, autoDelete: e.autoDelete, internal: e.internal, arguments: Object.entries(e.arguments) },
+    exchange: { name: e.name, type: exchangeTypeName(e), durable: e.durable, autoDelete: e.autoDelete, internal: e.internal, arguments: Object.entries(e.arguments) },
     bindings,
+    ...(e.internal && notes.internalUnsupported ? { internalNote: oneLine(notes.internalUnsupported) } : {}),
   };
 }
+
+/** Uma linha só: quebras no texto virariam código fora do comentário. */
+const oneLine = (text: string) => text.replace(/[\r\n\u2028\u2029]+/g, ' ');

@@ -35,4 +35,15 @@ describe('HealthService', () => {
     expect(report.checks.find((c) => c.id === 'exchangesNoBindings')?.subjects).toEqual(['app.lonely']);
     expect(report.checks.find((c) => c.id === 'classicMirroring')?.subjects).toEqual(['app.ha']);
   });
+
+  it('exchange visível ligada só a filas ocultas não é "sem bindings" (e o nome oculto não aparece)', async () => {
+    const fake = admin();
+    Object.assign(fake, {
+      listExchanges: async () => [exchangeOf('app.fanout'), exchangeOf('app.lonely')],
+      listBindings: async () => [bindingOf('app.fanout', 'secret.q')],
+    });
+    const report = await new HealthService(fake, ['app.*'], clock).report();
+    expect(report.checks.find((c) => c.id === 'exchangesNoBindings')).toMatchObject({ subjects: ['app.lonely'], total: 1 });
+    expect(JSON.stringify(report)).not.toContain('secret');
+  });
 });

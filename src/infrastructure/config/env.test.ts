@@ -58,6 +58,11 @@ describe('loadConfig', () => {
     expect(config.envConnection?.secret).toEqual({ password: 'p', managementUser: 'admin', managementPassword: 'x' });
   });
 
+  it('preserva os outros parâmetros da URL (frame_max, channel_max, locale)', () => {
+    const config = loadConfig({ RABBITMQ_URL: 'amqp://u:p@h/v?heartbeat=5&frame_max=131072&channel_max=10&locale=pt_BR' });
+    expect(amqpUrlOf(config)).toBe('amqp://u:p@h:5672/v?heartbeat=5&frame_max=131072&channel_max=10&locale=pt_BR');
+  });
+
   it('lê flags de proteção (globais e padrão da conexão do .env)', () => {
     const config = loadConfig({ RABBITMQ_URL: 'amqp://h', READ_ONLY: 'true', ALLOW_UNMANAGED_WRITES: '0', PROTECTED_RESOURCES: 'orders.*, audit' });
     expect(config.globalAccess).toEqual({ readOnly: true, allowUnmanagedWrites: false, protectedPatterns: ['orders.*', 'audit'] });

@@ -12,6 +12,8 @@ export interface ParsedAmqpUrl {
   password: string;
   /** `?heartbeat=` da URL, se houver. */
   heartbeat: number | null;
+  /** Demais parâmetros da query (`frame_max`, `channel_max`, `locale`…), repassados ao amqplib. */
+  params: Record<string, string>;
 }
 
 export type ParseResult = { ok: true; value: ParsedAmqpUrl } | { ok: false; error: Message };
@@ -39,6 +41,7 @@ export function parseAmqpUrl(text: string): ParseResult {
     const path = url.pathname.startsWith('/') ? url.pathname.slice(1) : url.pathname;
     const heartbeatParam = url.searchParams.get('heartbeat');
     const heartbeat = heartbeatParam !== null && /^\d+$/.test(heartbeatParam) ? Number(heartbeatParam) : null;
+    const params = Object.fromEntries([...url.searchParams].filter(([key]) => key !== 'heartbeat'));
     return {
       ok: true,
       value: {
@@ -49,6 +52,7 @@ export function parseAmqpUrl(text: string): ParseResult {
         username: decode(url.username),
         password: decode(url.password),
         heartbeat,
+        params,
       },
     };
   } catch {
@@ -62,15 +66,20 @@ export function defaultManagementUrl(scheme: AmqpScheme, host: string): string {
   return scheme === 'amqps' ? `https://${host}:15671` : `http://${host}:15672`;
 }
 
-/** URL completa para o amqplib, com o vhost sempre explícito e heartbeat definido. */
+/**
+ * URL completa para o amqplib, com o vhost sempre explícito e heartbeat definido.
+ * Os demais parâmetros da URL do `.env` (`frame_max`, `channel_max`, `locale`…) são mantidos.
+ */
 export function buildAmqpUrl(
-  endpoint: Pick<ConnectionEndpoint, 'scheme' | 'host' | 'port' | 'vhost'>,
+  endpoint: Pick<ConnectionEndpoint, 'scheme' | 'host' | 'port' | 'vhost' | 'urlParams'>,
   username: string,
   password: string,
   heartbeat: number,
 ): string {
   const credentials = `${encodeURIComponent(username)}:${encodeURIComponent(password)}@`;
-  return `${endpoint.scheme}://${credentials}${endpoint.host}:${endpoint.port}/${encodeURIComponent(endpoint.vhost)}?heartbeat=${heartbeat}`;
+  const query = new URLSearchParams({ heartbeat: String(heartbeat) });
+  for (const [key, value] of Object.entries(endpoint.urlParams ?? {})) if (key !== 'heartbeat') query.append(key, value);
+  return `${endpoint.scheme}://${credentials}${endpoint.host}:${endpoint.port}/${encodeURIComponent(endpoint.vhost)}?${query.toString()}`;
 }
 
 /**

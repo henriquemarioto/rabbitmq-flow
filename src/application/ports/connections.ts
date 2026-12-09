@@ -1,6 +1,6 @@
 import type { AccessSettings } from '@/domain/access';
 import type { Definitions } from '@/domain/broker';
-import type { CheckResult, ConnectionEndpoint, ConnectionProfile, ConnectionSecret, ManagementCheckResult } from '@/domain/connections';
+import type { AmqpScheme, CheckResult, ConnectionEndpoint, ConnectionProfile, ConnectionSecret, Environment, ManagementCheckResult } from '@/domain/connections';
 import type { ConnectionSession } from '../connections/connection-session';
 
 /** Conexão pronta para ser ativada: perfil, segredos, vhost escolhido e proteções efetivas. */
@@ -94,4 +94,43 @@ export interface ConnectionProbe {
   testManagement(target: ProbeTarget, timeoutMs: number): Promise<ManagementCheckResult>;
   /** Nomes dos vhosts visíveis para o usuário. Falha com `AppError.upstream`. */
   listVhosts(target: ProbeTarget, timeoutMs: number): Promise<string[]>;
+}
+
+/** Nova conexão (já validada pela camada HTTP). Proteções ausentes usam os padrões do ambiente. */
+export interface ConnectionCreate {
+  name: string;
+  scheme: AmqpScheme;
+  host: string;
+  port: number;
+  vhost: string;
+  username: string;
+  password: string;
+  managementUrl: string;
+  environment: Environment;
+  readOnly?: boolean | undefined;
+  allowUnmanagedWrites?: boolean | undefined;
+  protectedPatterns?: string[] | undefined;
+  tls: { caPem: string | null; skipVerify: boolean };
+}
+
+/** Edição parcial: ausente mantém o valor salvo; `tls.caPem: null` remove a CA. */
+export interface ConnectionPatch {
+  name?: string | undefined;
+  scheme?: AmqpScheme | undefined;
+  host?: string | undefined;
+  port?: number | undefined;
+  vhost?: string | undefined;
+  username?: string | undefined;
+  password?: string | undefined;
+  managementUrl?: string | undefined;
+  environment?: Environment | undefined;
+  readOnly?: boolean | undefined;
+  allowUnmanagedWrites?: boolean | undefined;
+  protectedPatterns?: string[] | undefined;
+  tls?: { caPem?: string | null | undefined; skipVerify?: boolean | undefined } | undefined;
+}
+
+/** Campos do formulário a testar, opcionalmente sobre uma conexão salva (`id`). */
+export interface ConnectionTest extends ConnectionPatch {
+  id?: string | undefined;
 }

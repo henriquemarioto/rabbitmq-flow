@@ -1,5 +1,5 @@
 import type { Binding } from './binding';
-import { DEFAULT_EXCHANGE_NAME, isSystemExchange, type Exchange } from './exchange';
+import { DEFAULT_EXCHANGE_NAME, exchangeTypeName, isSystemExchange, type Exchange } from './exchange';
 import type { Policy } from './policy';
 import type { Queue } from './queue';
 
@@ -82,7 +82,8 @@ export function toDefinitions(input: DefinitionsInput): Definitions {
     exchanges: [...exchanges].sort(byName).map((e) => ({
       name: e.name,
       vhost,
-      type: e.type,
+      // Tipos de plugin são exportados como estão: o arquivo precisa ser importável no broker.
+      type: exchangeTypeName(e),
       durable: e.durable,
       auto_delete: e.autoDelete,
       internal: e.internal,

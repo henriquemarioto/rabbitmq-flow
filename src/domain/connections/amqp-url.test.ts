@@ -48,6 +48,13 @@ describe('parseAmqpUrl', () => {
     }
   });
 
+  it('parâmetros extras da query são lidos e repassados ao montar a URL', () => {
+    const first = parsed('amqp://u:p@h/v?heartbeat=5&frame_max=8192&locale=en_US');
+    expect(first.params).toEqual({ frame_max: '8192', locale: 'en_US' });
+    const url = buildAmqpUrl({ ...first, urlParams: { ...first.params, heartbeat: '99' } }, 'u', 'p', 30);
+    expect(url).toBe('amqp://u:p@h:5672/v?heartbeat=30&frame_max=8192&locale=en_US');
+  });
+
   it('URL da Management API padrão', () => {
     expect(defaultManagementUrl('amqp', 'h')).toBe('http://h:15672');
     expect(defaultManagementUrl('amqps', 'h')).toBe('https://h:15671');

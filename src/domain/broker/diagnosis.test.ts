@@ -62,6 +62,7 @@ describe('diagnoseQueue', () => {
     expect(kinds(queue({ messageTtl: null, arguments: { 'x-expires': 1000 } }))).toContain('unbounded');
     expect(kinds(queue({ messageTtl: null, maxLength: 100 }))).not.toContain('unbounded');
     expect(kinds(queue({ messageTtl: null, arguments: { 'x-max-length-bytes': 1024 } }))).not.toContain('unbounded');
+    expect(kinds(queue({ messageTtl: null, maxLengthBytes: 2048 }))).not.toContain('unbounded');
   });
 
   it('severidades', () => {

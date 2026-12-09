@@ -1,3 +1,4 @@
+import { isStandardExchangeType } from '@/domain/broker';
 import type { Declarations } from './types';
 import { doubleQuoted, fitsInt32, indentRest, toLiteral, type Literal } from './values';
 
@@ -46,12 +47,14 @@ export function renderDotnet(decl: Declarations): string {
   }
   if (decl.exchange) {
     const e = decl.exchange;
-    // O cliente .NET não declara exchanges internas (sem parâmetro `internal`).
+    // O cliente .NET não declara exchanges internas (sem parâmetro `internal`): o aviso vai no código.
+    // Tipos de plugin não têm constante em `ExchangeType`: vão como texto.
     blocks.push(
       [
+        ...(decl.internalNote ? [`// ${decl.internalNote}`] : []),
         'await channel.ExchangeDeclareAsync(',
         `    exchange: ${doubleQuoted(e.name)},`,
-        `    type: ${EXCHANGE_TYPE[e.type]},`,
+        `    type: ${isStandardExchangeType(e.type) ? EXCHANGE_TYPE[e.type] : doubleQuoted(e.type)},`,
         `    durable: ${e.durable},`,
         `    autoDelete: ${e.autoDelete},`,
         `    arguments: ${indentRest(dictionary(e.arguments), '    ')});`,

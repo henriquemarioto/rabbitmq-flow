@@ -2,7 +2,7 @@ import { round1 } from '../shared/math';
 import type { Binding } from './binding';
 import { isSystemExchange, type Exchange } from './exchange';
 import type { Policy } from './policy';
-import type { Queue } from './queue';
+import { isUnboundedQueue, type Queue } from './queue';
 
 /** Estado de um nó do cluster (`GET /api/nodes`). Campos ausentes na versão do broker ficam `null`. */
 export interface NodeDiagnostics {
@@ -170,7 +170,7 @@ function queueChecks({ queues, exchanges, bindings }: HealthInput, add: Add): vo
   const stuck = durableQueues.filter((q) => q.messages > 0 && q.consumers === 0);
   add('queuesNoConsumers', stuck.length ? 'warning' : 'ok', names(stuck), { count: stuck.length });
 
-  const unbounded = durableQueues.filter((q) => q.maxLength === null && q.arguments['x-max-length-bytes'] === undefined);
+  const unbounded = durableQueues.filter(isUnboundedQueue);
   add('unboundedQueues', unbounded.length ? 'info' : 'ok', names(unbounded), { count: unbounded.length });
 
   // Filas que já são destino de dead-letter (DLQs) não precisam de DLX própria.
@@ -180,6 +180,7 @@ function queueChecks({ queues, exchanges, bindings }: HealthInput, add: Add): vo
   add('queuesNoDlx', noDlx.length ? 'info' : 'ok', names(noDlx), { count: noDlx.length });
 
   // Exchange sem bindings descarta tudo o que recebe, a menos que tenha alternate exchange.
+  // `bindings` pode incluir os de destino oculto (só formam conjuntos; os nomes listados vêm de `exchanges`).
   const sources = new Set(bindings.map((b) => b.source));
   const unbound = exchanges.filter((e) => !isSystemExchange(e.name) && !sources.has(e.name) && !e.alternateExchange).map((e) => e.name);
   add('exchangesNoBindings', unbound.length ? 'warning' : 'ok', unbound, { count: unbound.length });

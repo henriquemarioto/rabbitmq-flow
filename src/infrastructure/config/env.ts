@@ -147,7 +147,7 @@ const ENV_CONNECTION_VARIABLES = ['RABBITMQ_VHOST', 'RABBITMQ_MGMT_URL', 'RABBIT
 function resolveEnvConnection(rabbitmqUrl: string, parsed: z.output<typeof schema>, globalAccess: GlobalAccess): EnvConnection {
   const amqp = parseAmqpUrl(rabbitmqUrl);
   if (!amqp.ok) throw new ConfigError(`RABBITMQ_URL: ${format('en', amqp.error)}`);
-  const { scheme, host, port, heartbeat } = amqp.value;
+  const { scheme, host, port, heartbeat, params } = amqp.value;
   const vhost = resolveVhost(amqp.value.vhost, parsed.RABBITMQ_VHOST);
   // Sem credenciais na URL, o padrão do RabbitMQ (guest/guest).
   const username = amqp.value.username || 'guest';
@@ -169,6 +169,7 @@ function resolveEnvConnection(rabbitmqUrl: string, parsed: z.output<typeof schem
       managementUrl,
       tls: { caPem: null, skipVerify: false },
       ...(heartbeat === null ? {} : { heartbeat }),
+      ...(Object.keys(params).length ? { urlParams: params } : {}),
       settings: defaultSettings('dev', { ...globalAccess, protectedPatterns: [...globalAccess.protectedPatterns] }),
     },
     secret: {

@@ -84,6 +84,9 @@ describe('evaluateHealth', () => {
       queueOf('orders.dlq', { messages: 2, maxLength: 1000 }),
       queueOf('bounded', { arguments: { 'x-max-length-bytes': 1024 }, consumers: 1 }),
       queueOf('reply', { exclusive: true, messages: 3 }),
+      // TTL de mensagem e max-length-bytes vindo de policy também limitam (mesmo critério do diagnóstico).
+      queueOf('ttl', { messageTtl: 60_000, consumers: 1, deadLetterExchange: 'x' }),
+      queueOf('policy-bytes', { maxLengthBytes: 1_000_000, consumers: 1, deadLetterExchange: 'x' }),
     ];
     const checks = evaluate({ queues, exchanges: [exchangeOf('orders.dlx')], bindings: [bindingOf('orders.dlx', 'orders.dlq')] });
     expect(check(checks, 'queuesNoConsumers')).toMatchObject({ severity: 'warning', subjects: ['orders', 'orders.dlq'], params: { count: 2 } });

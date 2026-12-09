@@ -46,6 +46,8 @@ export interface Queue extends QueueRates {
   deadLetterRoutingKey: string | null;
   messageTtl: number | null;
   maxLength: number | null;
+  /** `x-max-length-bytes` do argumento ou da policy (ausente em fontes que não informam). */
+  maxLengthBytes?: number | null;
   ready: number;
   unacked: number;
   messages: number;
@@ -63,3 +65,14 @@ export const deadLetterNamesFor = (queue: string) => ({ exchange: `${queue}.dlx`
 
 /** Prefixo das policies de DLX criadas pelo app (policies podem mudar depois que a fila existe; x-arguments não). */
 export const DLX_POLICY_PREFIX = 'demo-dlx.';
+
+/**
+ * Fila sem nenhum limite: sem TTL de mensagem, sem max-length e sem max-length-bytes (por argumento
+ * ou policy). Se os consumers pararem, ela cresce até o alarme de memória ou disco do broker.
+ * Critério único do diagnóstico da fila e do painel de saúde.
+ */
+export function isUnboundedQueue(queue: Pick<Queue, 'messageTtl' | 'maxLength' | 'maxLengthBytes' | 'arguments'>): boolean {
+  const argBytes = queue.arguments['x-max-length-bytes'];
+  const maxLengthBytes = queue.maxLengthBytes ?? (typeof argBytes === 'number' ? argBytes : null);
+  return queue.messageTtl === null && queue.maxLength === null && maxLengthBytes === null;
+}

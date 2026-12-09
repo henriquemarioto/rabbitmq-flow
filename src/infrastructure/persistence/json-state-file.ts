@@ -47,6 +47,7 @@ const emptySnapshot = (): StateSnapshot => ({ producers: [], consumers: [], layo
 export class JsonStateFile {
   private timer: NodeJS.Timeout | null = null;
   private pending: (() => StateSnapshot) | null = null;
+  private closed = false;
 
   constructor(
     private readonly file: string,
@@ -80,6 +81,9 @@ export class JsonStateFile {
   }
 
   scheduleSave(snapshot: () => StateSnapshot): void {
+    // Depois de fechado (sessão descartada) o arquivo pode pertencer a uma nova sessão:
+    // tarefas atrasadas da sessão antiga não podem sobrescrevê-lo.
+    if (this.closed) return;
     if (this.timer) clearTimeout(this.timer);
     this.pending = snapshot;
     this.timer = setTimeout(() => this.flush(), this.debounceMs);
@@ -92,6 +96,12 @@ export class JsonStateFile {
     const pending = this.pending;
     this.pending = null;
     if (pending) this.write(pending());
+  }
+
+  /** Grava o pendente e recusa novas gravações (descarte da sessão). */
+  close(): void {
+    this.flush();
+    this.closed = true;
   }
 
   private write(snapshot: StateSnapshot): void {

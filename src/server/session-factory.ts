@@ -49,7 +49,7 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
   const events = new InMemoryEventLog();
   const store = new StateStore(new JsonStateFile(connectionStateFile(globals.dataDir, profile.id, vhost)), vhost);
 
-  const admin = createManagementAdmin(target, globals.managementDefaults);
+  const { admin, close: closeManagement } = createManagementAdmin(target, globals.managementDefaults);
   // TLS personalizado (CA própria ou sem verificação) também vale para o AMQP.
   const customTls = profile.tls.caPem !== null || profile.tls.skipVerify;
 
@@ -165,11 +165,15 @@ function createSession(globals: SessionGlobals, target: ResolvedConnection): Con
     start: () => lifecycle.start(),
     flush: () => store.flush(),
     dispose: async () => {
+      // Primeiro impede que um boot pendente retome algo depois do descarte.
+      lifecycle.stop();
       // A intenção (autoStart/running) fica gravada: reativar a conexão retoma a simulação.
       producers.suspendAll();
       await consumers.suspendAll();
-      store.flush();
+      // Fechado antes do AMQP: falhas tardias ("conexão fechada") não sobrescrevem o arquivo.
+      store.close();
       await bus.close();
+      closeManagement();
     },
   };
 }

@@ -33,6 +33,11 @@ describe('toDefinitions', () => {
     expect(d.policies).toEqual([{ vhost: 'orders', name: 'dlx', pattern: '^orders', 'apply-to': 'queues', definition: { 'dead-letter-exchange': 'orders.dlx' }, priority: 5 }]);
   });
 
+  it('exporta o tipo original de exchanges de plugin', () => {
+    const d = toDefinitions({ ...input, exchanges: [exchangeOf('delayed', { type: 'direct', brokerType: 'x-delayed-message' })] });
+    expect(d.exchanges[0]?.type).toBe('x-delayed-message');
+  });
+
   it('exclui exchanges do sistema, filas exclusivas ou com nome gerado e bindings da exchange default', () => {
     const d = toDefinitions(input);
     expect(d.exchanges.map((e) => e.name)).toEqual(['orders.in']);

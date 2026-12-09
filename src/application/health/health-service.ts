@@ -27,7 +27,10 @@ export class HealthService {
     return {
       generatedAt: this.clock.now().toISOString(),
       version: diagnostics.version,
-      checks: evaluateHealth({ diagnostics, ...shown }),
+      // Bindings sem recorte: uma exchange visível ligada só a filas ocultas não está "sem bindings",
+      // e uma DLQ visível alimentada por DLX oculta continua sendo DLQ. Nenhum nome oculto sai daqui:
+      // os recursos listados vêm só de `shown`.
+      checks: evaluateHealth({ diagnostics, ...shown, bindings }),
       permissions: { nodes: diagnostics.nodes !== null, connections: diagnostics.connections !== null },
     };
   }

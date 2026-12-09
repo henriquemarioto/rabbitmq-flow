@@ -41,6 +41,8 @@ export interface ConnectionEndpoint {
   tls: ConnectionTls;
   /** Heartbeat AMQP vindo da URL (só a conexão do `.env`); ausente usa o padrão do servidor. */
   heartbeat?: number;
+  /** Outros parâmetros da URL do `.env` (`frame_max`, `channel_max`, `locale`…), repassados ao amqplib. */
+  urlParams?: Record<string, string>;
 }
 
 /** Proteções por conexão (somadas às globais do `.env`; ver `effectiveAccess`). */

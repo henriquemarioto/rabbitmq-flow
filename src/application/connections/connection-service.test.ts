@@ -100,6 +100,14 @@ describe('ConnectionService', () => {
     ]);
   });
 
+  it('expõe o último vhost das salvas; a do .env segue o vhost do .env', () => {
+    const service = build();
+    service.create(input({ name: 'A' }));
+    appState.state.lastVhost = { c1: 'orders', env: 'other' };
+    const byId = Object.fromEntries(service.list().map((c) => [c.id, c.lastVhost]));
+    expect(byId).toEqual({ env: null, c1: 'orders' });
+  });
+
   it('produção nasce em modo leitura; dev herda o servidor', () => {
     const service = build();
     expect(service.create(input({ environment: 'prod' })).settings.readOnly).toBe(true);

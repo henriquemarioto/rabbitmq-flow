@@ -101,6 +101,40 @@ describe('generateDeclaration', () => {
   });
 });
 
+describe('casos especiais', () => {
+  const delayed: Exchange = { ...headersExchange, name: 'delayed', type: 'direct', brokerType: 'x-delayed-message', arguments: { 'x-delayed-type': 'topic' } };
+
+  it('exchange de plugin mantém o tipo original em todas as linguagens', () => {
+    expect(gen('node', { kind: 'exchange', exchange: delayed, bindings: [] })).toContain("assertExchange('delayed', 'x-delayed-message', {");
+    expect(gen('python', { kind: 'exchange', exchange: delayed, bindings: [] })).toContain("exchange_type='x-delayed-message',");
+    expect(gen('go', { kind: 'exchange', exchange: delayed, bindings: [] })).toContain('\t"x-delayed-message",');
+    const java = gen('java', { kind: 'exchange', exchange: delayed, bindings: [] });
+    expect(java).toContain('new ExchangeBuilder("delayed", "x-delayed-message")');
+    expect(java).toContain('public Exchange delayedExchange()');
+    expect(gen('dotnet', { kind: 'exchange', exchange: delayed, bindings: [] })).toContain('type: "x-delayed-message",');
+  });
+
+  it('.NET avisa no código que a exchange interna não é declarada como interna', () => {
+    const internal: Exchange = { ...headersExchange, internal: true };
+    const code = gen('dotnet', { kind: 'exchange', exchange: internal, bindings: [] }, { internalUnsupported: 'internal\nwarning' });
+    expect(code.split('\n')[0]).toBe('// internal warning');
+    expect(gen('node', { kind: 'exchange', exchange: internal, bindings: [] }, { internalUnsupported: 'x' })).not.toContain('// x');
+    expect(gen('dotnet', { kind: 'exchange', exchange: headersExchange, bindings: [] }, { internalUnsupported: 'x' })).not.toContain('// x');
+  });
+
+  it('Java: valores nulos usam HashMap (Map.of/Map.entry rejeitam null)', () => {
+    const binding: Binding = { ...headersBinding, arguments: { 'x-match': 'any', present: null } };
+    const code = gen('java', { kind: 'exchange', exchange: headersExchange, bindings: [binding] });
+    expect(code).toContain('new java.util.HashMap<String, Object>() {{');
+    expect(code).toContain('put("present", null);');
+    expect(code).not.toContain('Map.entry("present"');
+    const nested = queue({ arguments: { 'x-list': [1, null], 'x-map': { a: null } } });
+    const q = gen('java', { kind: 'queue', queue: nested, bindings: [] });
+    expect(q).toContain('java.util.Arrays.asList(1, null)');
+    expect(q).toContain('new java.util.HashMap<String, Object>() {{ put("a", null); }}');
+  });
+});
+
 describe('values', () => {
   it('aspas e identificadores', () => {
     expect(doubleQuoted('a"b\\c\nd')).toBe('"a\\"b\\\\c\\nd"');

@@ -1,5 +1,5 @@
 import { ENV_CONNECTION_ID, redactCredentials } from '@/domain/connections';
-import { isAppError } from '@/domain/shared/errors';
+import { isConnectionClosed } from '@/domain/shared/errors';
 import type { AppStateRepository, Clock, ConnectionResolver, SessionFactory } from '../ports';
 import type { ConnectionSession } from './connection-session';
 
@@ -79,13 +79,14 @@ export class ActiveConnectionManager {
   }
 
   private async switchTo(id: string, vhost: string | undefined): Promise<ConnectionSession> {
-    await this.disposeCurrent();
+    // Resolve antes de descartar: id desconhecido ou vault ilegível não derruba a conexão que funciona.
     const target = this.deps.resolver.resolve(id, vhost);
+    await this.disposeCurrent();
     const session = this.deps.factory.create(target);
     this.session = session;
     session.start().catch((error: unknown) => {
       // Fechada de propósito (troca de conexão ou desligamento) antes de conectar: não é falha.
-      if (isAppError(error) && error.detail.key === 'connection.closed') return;
+      if (isConnectionClosed(error)) return;
       this.logError(`Connection "${id}" failed to start: ${describeError(error)}`);
     });
     this.deps.appState.setActive({ id, vhost: target.vhost });

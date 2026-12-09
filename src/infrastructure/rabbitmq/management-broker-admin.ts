@@ -3,6 +3,7 @@ import {
   DLX_POLICY_PREFIX,
   EXCHANGE_TYPES,
   QUEUE_TYPES,
+  isStandardExchangeType,
   isSystemExchange,
   readDeaths,
   type Binding,
@@ -300,6 +301,8 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
     return {
       name: e.name,
       type: oneOf(EXCHANGE_TYPES, e.type, 'direct') as ExchangeType,
+      // Tipo de plugin: guarda o original (exportação, diff, código gerado e simulação dependem dele).
+      ...(isStandardExchangeType(e.type) ? {} : { brokerType: e.type }),
       durable: e.durable,
       autoDelete: e.auto_delete,
       internal: e.internal,
@@ -329,6 +332,7 @@ export class ManagementBrokerAdmin implements BrokerAdmin {
       deadLetterRoutingKey: asString(args['x-dead-letter-routing-key']) ?? asString(policy['dead-letter-routing-key']),
       messageTtl: asNumber(args['x-message-ttl']) ?? asNumber(policy['message-ttl']),
       maxLength: asNumber(args['x-max-length']) ?? asNumber(policy['max-length']),
+      maxLengthBytes: asNumber(args['x-max-length-bytes']) ?? asNumber(policy['max-length-bytes']),
       ready,
       unacked,
       messages: ready + unacked,

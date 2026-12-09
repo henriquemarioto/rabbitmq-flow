@@ -39,6 +39,18 @@ describe('ManagementBrokerAdmin (mapeamento)', () => {
     expect(exchange).toMatchObject({ name: 'e', alternateExchange: 'ae', arguments: { 'alternate-exchange': 'ae', 'x-custom': 3 } });
   });
 
+  it('tipo de plugin: aproxima `type` e guarda o original em brokerType', async () => {
+    const { client } = stubClient({
+      '/exchanges/%2F': [
+        { name: 'd', type: 'x-delayed-message', durable: true, auto_delete: false, internal: false, arguments: { 'x-delayed-type': 'topic' } },
+        { name: 't', type: 'topic', durable: true, auto_delete: false, internal: false },
+      ],
+    });
+    const [delayed, topic] = await new ManagementBrokerAdmin(client, new CounterRateTracker()).listExchanges();
+    expect(delayed).toMatchObject({ type: 'direct', brokerType: 'x-delayed-message' });
+    expect(topic?.brokerType).toBeUndefined();
+  });
+
   it('espiar mapeia codificação, tamanho, corte e propriedades', async () => {
     const { client, calls } = stubClient({
       '/queues/%2F/q/get': [

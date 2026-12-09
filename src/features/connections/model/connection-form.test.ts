@@ -19,6 +19,7 @@ const summary: ConnectionSummary = {
   effective: { readOnly: false, readOnlySource: null },
   hasPassword: true,
   lastUsedAt: null,
+  lastVhost: null,
   active: false,
 };
 

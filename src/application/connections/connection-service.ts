@@ -13,10 +13,13 @@ import {
 } from '@/domain/connections';
 import { AppError, isAppError } from '@/domain/shared/errors';
 import { msg, raw } from '@/i18n';
-import type { ConnectionCreate, ConnectionPatch, ConnectionTest } from '@/shared/api/schemas';
 import type { ConnectionsPage, ConnectionSummary } from '@/shared/contracts';
 import type {
+  AppState,
   AppStateRepository,
+  ConnectionCreate,
+  ConnectionPatch,
+  ConnectionTest,
   Clock,
   ConnectionProbe,
   ConnectionResolver,
@@ -80,11 +83,11 @@ export class ConnectionService implements ConnectionResolver {
 
   /** A conexão do `.env` primeiro; depois as salvas, das usadas mais recentemente. */
   list(): ConnectionSummary[] {
-    const { lastUsed } = this.deps.appState.get();
+    const state = this.deps.appState.get();
     const stored = this.deps.allowManagement ? this.deps.vault.list() : [];
-    const env = this.deps.envConnection ? [this.summarize(this.deps.envConnection.profile, true, lastUsed)] : [];
+    const env = this.deps.envConnection ? [this.summarize(this.deps.envConnection.profile, true, state)] : [];
     const saved = stored
-      .map((c) => this.summarize(c, c.secret.password !== '', lastUsed))
+      .map((c) => this.summarize(c, c.secret.password !== '', state))
       .sort((a, b) => (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? '') || a.name.localeCompare(b.name));
     return [...env, ...saved];
   }
@@ -108,7 +111,7 @@ export class ConnectionService implements ConnectionResolver {
       secret: { password },
     };
     this.deps.vault.save(connection);
-    return this.summarize(connection, true, this.deps.appState.get().lastUsed);
+    return this.summarize(connection, true, this.deps.appState.get());
   }
 
   async update(id: string, patch: ConnectionPatch): Promise<ConnectionSummary> {
@@ -133,7 +136,7 @@ export class ConnectionService implements ConnectionResolver {
     this.deps.vault.save(next);
     // Credenciais ou proteções novas valem já: a sessão ativa é recriada com elas.
     await this.deps.active.reloadIfActive(id);
-    return this.summarize(next, true, this.deps.appState.get().lastUsed);
+    return this.summarize(next, true, this.deps.appState.get());
   }
 
   async delete(id: string, confirm: string | null | undefined): Promise<void> {
@@ -254,7 +257,7 @@ export class ConnectionService implements ConnectionResolver {
     return { scheme, host, port, vhost, username: secret.managementUser ?? username, managementUrl, tls, password: secret.managementPassword ?? secret.password };
   }
 
-  private summarize(profile: ConnectionProfile, hasPassword: boolean, lastUsed: Record<string, string>): ConnectionSummary {
+  private summarize(profile: ConnectionProfile, hasPassword: boolean, state: Pick<AppState, 'lastUsed' | 'lastVhost'>): ConnectionSummary {
     const access = effectiveAccess(this.deps.globalAccess, profile.settings);
     const editable = profile.source === 'vault' && this.deps.allowManagement && this.deps.vault.status().state !== 'locked';
     // Lista explícita de campos: nada do perfil (nem segredos ou o PEM) passa sem querer.
@@ -274,7 +277,9 @@ export class ConnectionService implements ConnectionResolver {
       settings: { ...profile.settings, protectedPatterns: [...profile.settings.protectedPatterns] },
       effective: { readOnly: access.readOnly, readOnlySource: access.readOnly ? (access.readOnlySource ?? 'global') : null },
       hasPassword,
-      lastUsedAt: lastUsed[profile.id] ?? null,
+      lastUsedAt: state.lastUsed[profile.id] ?? null,
+      // A do `.env` segue o vhost do `.env` (como no boot); as salvas reabrem no último vhost usado.
+      lastVhost: profile.source === 'env' ? null : (state.lastVhost[profile.id] ?? null),
       active: this.deps.active.current()?.id === profile.id,
     };
   }

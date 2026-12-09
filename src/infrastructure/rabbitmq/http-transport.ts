@@ -17,6 +17,18 @@ export interface HttpResponse {
 /** Faz uma requisição HTTP. Estouro de tempo rejeita com um erro de nome `TimeoutError` (como `AbortSignal.timeout`). */
 export type HttpTransport = (url: string, init: HttpRequestInit) => Promise<HttpResponse>;
 
+/** Transporte com recursos próprios (agente HTTPS): `close()` libera os sockets ociosos. */
+export type ClosableHttpTransport = HttpTransport & { close(): void };
+
+export interface HttpTransportOptions {
+  maxBytes?: number;
+  /**
+   * Reaproveitar conexões (padrão `true`, para a sessão ativa). Leituras avulsas (diff, teste de conexão)
+   * usam `false`: o socket fecha após cada resposta e nada fica aberto esperando o `close()`.
+   */
+  keepAlive?: boolean;
+}
+
 export interface TlsOptions {
   /** CA(s) em PEM para validar o servidor; `null` usa as CAs do sistema. */
   caPem: string | null;
@@ -87,10 +99,11 @@ const timeoutError = (): Error => Object.assign(new Error('The request timed out
  * Redirecionamentos não são seguidos (a Management API não redireciona; um 3xx vira erro de upstream),
  * e respostas acima de `maxBytes` são abortadas.
  */
-export function createHttpTransport(tls: TlsOptions, maxBytes = MAX_RESPONSE_BYTES): HttpTransport {
+export function createHttpTransport(tls: TlsOptions, options: HttpTransportOptions = {}): ClosableHttpTransport {
+  const maxBytes = options.maxBytes ?? MAX_RESPONSE_BYTES;
   // Um agente por transporte: reaproveita conexões keep-alive com as mesmas opções de TLS.
-  const agent = new https.Agent({ keepAlive: true, ca: tls.caPem ?? undefined, rejectUnauthorized: !tls.skipVerify });
-  return (url, init) =>
+  const agent = new https.Agent({ keepAlive: options.keepAlive ?? true, ca: tls.caPem ?? undefined, rejectUnauthorized: !tls.skipVerify });
+  const transport: HttpTransport = (url, init) =>
     new Promise<HttpResponse>((resolve, reject) => {
       const target = new URL(url);
       const isHttps = target.protocol === 'https:';
@@ -126,4 +139,6 @@ export function createHttpTransport(tls: TlsOptions, maxBytes = MAX_RESPONSE_BYT
       if (init.body !== undefined) request.write(init.body);
       request.end();
     });
+  // Sem isto, cada sessão descartada deixaria sockets keep-alive abertos até o servidor fechá-los.
+  return Object.assign(transport, { close: () => agent.destroy() });
 }

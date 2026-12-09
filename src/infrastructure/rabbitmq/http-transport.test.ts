@@ -1,6 +1,7 @@
 import http from 'node:http';
+import https from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFetchTransport, createHttpTransport } from './http-transport';
 
 let server: http.Server;
@@ -49,13 +50,23 @@ describe('createHttpTransport', () => {
     expect((await transport(`${base}/missing`, { method: 'GET', headers: {}, timeoutMs: 2000 })).status).toBe(404);
   });
 
+  it('close() destrói o agente HTTPS (sem sockets presos depois do descarte da sessão)', () => {
+    const destroy = vi.spyOn(https.Agent.prototype, 'destroy');
+    try {
+      createHttpTransport({ caPem: null, skipVerify: true }, { keepAlive: false }).close();
+      expect(destroy).toHaveBeenCalledTimes(1);
+    } finally {
+      destroy.mockRestore();
+    }
+  });
+
   it('estouro de tempo rejeita com TimeoutError', async () => {
     await expect(transport(`${base}/slow`, { method: 'GET', headers: {}, timeoutMs: 100 })).rejects.toMatchObject({ name: 'TimeoutError' });
   });
 });
 
 describe.each([
-  ['node:http', (max?: number) => createHttpTransport({ caPem: null, skipVerify: false }, max)],
+  ['node:http', (max?: number) => createHttpTransport({ caPem: null, skipVerify: false }, max === undefined ? {} : { maxBytes: max })],
   ['fetch', (max?: number) => createFetchTransport(max)],
 ])('limites do transporte (%s)', (_name, make) => {
   it('não segue redirecionamentos: o 3xx volta para quem chamou', async () => {

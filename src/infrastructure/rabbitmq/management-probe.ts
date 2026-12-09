@@ -15,7 +15,8 @@ import { createHttpTransport, fetchTransport, type HttpResponse, type HttpTransp
 export type TransportFactory = (tls: ConnectionTls) => HttpTransport;
 
 /** `fetch` quando o TLS é o padrão; `node:https` para CA própria ou "ignorar verificação". */
-export const defaultTransportFactory: TransportFactory = (tls) => (tls.caPem !== null || tls.skipVerify ? createHttpTransport(tls) : fetchTransport);
+// Sem keep-alive: cada teste cria um transporte novo e nada guarda referência para fechá-lo depois.
+export const defaultTransportFactory: TransportFactory = (tls) => (tls.caPem !== null || tls.skipVerify ? createHttpTransport(tls, { keepAlive: false }) : fetchTransport);
 
 /** Falha de uma chamada, já classificada. */
 class ProbeFailure extends Error {

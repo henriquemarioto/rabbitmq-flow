@@ -1,3 +1,4 @@
+import { isStandardExchangeType } from '@/domain/broker';
 import type { Declarations } from './types';
 import { doubleQuoted, fitsInt32, identifier, indentRest, toLiteral, type Literal } from './values';
 
@@ -15,15 +16,36 @@ function lit(value: Literal): string {
     case 'null':
       return 'null';
     case 'list':
-      return `List.of(${value.items.map(lit).join(', ')})`;
+      // `List.of` lança NullPointerException com elementos nulos; `Arrays.asList` aceita.
+      return value.items.some((item) => item.kind === 'null')
+        ? `java.util.Arrays.asList(${value.items.map(lit).join(', ')})`
+        : `List.of(${value.items.map(lit).join(', ')})`;
     case 'map':
-      return `Map.of(${value.entries.map(([k, v]) => `${doubleQuoted(k)}, ${lit(v)}`).join(', ')})`;
+      return mapOf(value.entries, '');
   }
 }
 
-/** `Map.ofEntries` aceita qualquer quantidade (o `Map.of` para em 10 pares). */
+/**
+ * Mapa Java para os argumentos. `Map.of`/`Map.entry` lançam NullPointerException com valor nulo
+ * (válido no AMQP, ex.: header que só precisa existir), então nesse caso usa um `HashMap`.
+ * `Map.ofEntries` aceita qualquer quantidade (o `Map.of` para em 10 pares).
+ */
+function mapOf(entries: readonly [string, Literal][], pad: string): string {
+  if (!entries.length) return 'Map.of()';
+  const sep = pad ? `\n${pad}` : ' ';
+  if (entries.some(([, v]) => v.kind === 'null')) {
+    const puts = entries.map(([k, v]) => `put(${doubleQuoted(k)}, ${lit(v)});`).join(sep);
+    return pad ? `new java.util.HashMap<String, Object>() {{${sep}${puts}\n}}` : `new java.util.HashMap<String, Object>() {{ ${puts} }}`;
+  }
+  if (!pad) return `Map.ofEntries(${entries.map(([k, v]) => `Map.entry(${doubleQuoted(k)}, (Object) ${lit(v)})`).join(', ')})`;
+  return `Map.ofEntries(\n${entries.map(([k, v], i) => `${pad}Map.entry(${doubleQuoted(k)}, (Object) ${lit(v)})${i < entries.length - 1 ? ',' : ''}`).join('\n')})`;
+}
+
 function argsMap(entries: [string, unknown][]): string {
-  return `Map.ofEntries(\n${entries.map(([k, v], i) => `    Map.entry(${doubleQuoted(k)}, (Object) ${lit(toLiteral(v))})${i < entries.length - 1 ? ',' : ''}`).join('\n')})`;
+  return mapOf(
+    entries.map(([k, v]) => [k, toLiteral(v)]),
+    '    ',
+  );
 }
 
 const EXCHANGE_BUILDER = { direct: 'directExchange', fanout: 'fanoutExchange', topic: 'topicExchange', headers: 'headersExchange' } as const;
@@ -43,12 +65,15 @@ export function renderJava(decl: Declarations): string {
   }
   if (decl.exchange) {
     const e = decl.exchange;
-    const chain = [`ExchangeBuilder.${EXCHANGE_BUILDER[e.type]}(${doubleQuoted(e.name)})`, `.durable(${e.durable})`];
+    // Tipo de plugin: o construtor genérico do ExchangeBuilder aceita o nome do tipo.
+    const standard = isStandardExchangeType(e.type) ? e.type : null;
+    const builder = standard ? `ExchangeBuilder.${EXCHANGE_BUILDER[standard]}(${doubleQuoted(e.name)})` : `new ExchangeBuilder(${doubleQuoted(e.name)}, ${doubleQuoted(e.type)})`;
+    const chain = [builder, `.durable(${e.durable})`];
     if (e.autoDelete) chain.push('.autoDelete()');
     if (e.internal) chain.push('.internal()');
     if (e.arguments.length) chain.push(`.withArguments(${indentRest(argsMap(e.arguments), '        ')})`);
     chain.push('.build()');
-    blocks.push(['@Bean', `public ${EXCHANGE_CLASS[e.type]} ${identifier(e.name, 'Exchange')}() {`, `    return ${chain.join('\n        ')};`, '}'].join('\n'));
+    blocks.push(['@Bean', `public ${standard ? EXCHANGE_CLASS[standard] : 'Exchange'} ${identifier(e.name, 'Exchange')}() {`, `    return ${chain.join('\n        ')};`, '}'].join('\n'));
   }
   decl.bindings.forEach((b, i) => {
     const args = b.arguments.length ? indentRest(argsMap(b.arguments), '        ') : 'Map.of()';

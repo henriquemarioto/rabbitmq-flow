@@ -33,6 +33,11 @@ export class StateStore {
   flush(): void {
     this.file.flush();
   }
+
+  /** Grava o pendente e ignora alterações posteriores (sessão descartada). */
+  close(): void {
+    this.file.close();
+  }
 }
 
 class SnapshotEntityRepository<T extends { id: string }> implements EntityRepository<T> {

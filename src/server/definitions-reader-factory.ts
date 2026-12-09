@@ -10,7 +10,10 @@ import { createManagementAdmin } from './management-admin';
  */
 export function createDefinitionsReaderFactory(config: Pick<AppConfig, 'view' | 'managementDefaults'>): DefinitionsReaderFactory {
   return {
-    create: (target) =>
-      new DefinitionsExport(createManagementAdmin(target, { timeoutMs: config.managementDefaults.timeoutMs, cacheMs: 0 }), target.vhost, config.view.visible),
+    create: (target) => {
+      // Leitura avulsa: sem keep-alive, nenhum socket HTTPS fica aberto depois do diff.
+      const { admin } = createManagementAdmin(target, { timeoutMs: config.managementDefaults.timeoutMs, cacheMs: 0, keepAlive: false });
+      return new DefinitionsExport(admin, target.vhost, config.view.visible);
+    },
   };
 }

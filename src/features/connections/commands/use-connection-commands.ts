@@ -7,6 +7,7 @@ import type { ConnectionSummary, ConnectionTestResult } from '@/shared/contracts
 import { useToast } from '@/ui';
 import { connectionsApi } from '../api/connections-api';
 import { toCreateInput, toPatchInput, toTestInput, type ConnectionForm } from '../model/connection-form';
+import { isAlreadyOpen } from '../model/open-connection';
 
 /** Canvas da conexão ativa. */
 export const CANVAS_PATH = '/canvas';
@@ -62,8 +63,11 @@ export function useConnectionCommands(reload: () => Promise<void>): ConnectionCo
   const open = useCallback<ConnectionCommands['open']>(
     (connection) =>
       guarded(async () => {
-        // Reativar a conexão ativa recriaria a sessão (e reiniciaria a simulação) sem necessidade.
-        if (!connection.active) await connectionsApi.activate(connection.id);
+        // A lista na tela pode estar velha (outra aba trocou a conexão): confere o estado atual.
+        // Reativar a conexão já ativa recriaria a sessão (e reiniciaria a simulação) sem necessidade.
+        const page = await connectionsApi.page();
+        const fresh = page.connections.find((c) => c.id === connection.id) ?? connection;
+        if (!isAlreadyOpen(page, fresh)) await connectionsApi.activate(fresh.id, fresh.lastVhost ? { vhost: fresh.lastVhost } : {});
         router.push(CANVAS_PATH);
       }),
     [guarded, router],

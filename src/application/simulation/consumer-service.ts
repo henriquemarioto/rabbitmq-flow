@@ -1,4 +1,4 @@
-import { AppError, errorMessage } from '@/domain/shared/errors';
+import { AppError, errorMessage, isConnectionClosed } from '@/domain/shared/errors';
 import { msg, type Message } from '@/i18n';
 import { applyConsumerPatch, createConsumer, type Consumer, type ConsumerPatch, type ConsumerSettings, type Randomness } from '@/domain/simulation';
 import type { ConsumerView } from '@/shared/contracts';
@@ -73,9 +73,16 @@ export class ConsumerService implements InflightTracker {
           onError: (error) => this.deps.events.record({ type: 'error', source: consumer.name, message: errorMessage(error) }),
         },
       );
+      // Suspenso (sessão descartada) enquanto a inscrição abria: fecha sem mudar a intenção.
+      if (this.workers.get(id) !== worker) {
+        await subscription.close().catch(() => undefined);
+        return;
+      }
       worker.attach(subscription);
     } catch (error) {
-      this.workers.delete(id);
+      if (this.workers.get(id) === worker) this.workers.delete(id);
+      // Conexão fechada de propósito: `running` continua valendo para a próxima ativação.
+      if (isConnectionClosed(error)) throw error;
       this.setRunning(id, false);
       throw AppError.precondition(errorMessage(error));
     }
@@ -116,7 +123,9 @@ export class ConsumerService implements InflightTracker {
     const pending = this.deps.repository.list().filter((c) => c.running && !this.workers.has(c.id));
     await Promise.all(
       pending.map((c) =>
-        this.start(c.id).catch((error: unknown) => this.deps.events.record({ type: 'error', source: c.name, message: errorMessage(error) })),
+        this.start(c.id).catch((error: unknown) => {
+          if (!isConnectionClosed(error)) this.deps.events.record({ type: 'error', source: c.name, message: errorMessage(error) });
+        }),
       ),
     );
   }
