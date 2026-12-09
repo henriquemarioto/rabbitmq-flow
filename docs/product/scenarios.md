@@ -8,7 +8,7 @@ sources:
   - src/application/scenarios/scenario-installer.ts
   - src/application/scenarios/scenario-service.ts
   - src/features/playground/components/sidebar/sidebar.tsx
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # Scenarios
@@ -61,7 +61,7 @@ or of the active connection).
 2. Add the `scenario.<name>.title` and `scenario.<name>.description` keys to `src/i18n/en.ts` and `src/i18n/pt.ts`.
 3. `catalog.test.ts` installs every scenario against fakes and checks names, references and layout; extend it if the
    new scenario has special rules.
-4. Update the table above and the scenario list in the README.
+4. Update the table above (the README links here instead of listing the scenarios).
 
 ## Related documents
 

@@ -17,7 +17,8 @@ sources:
   - src/infrastructure/rabbitmq/http-transport.ts
   - src/domain/connections/amqp-url.ts
   - src/shared/api/schemas.ts
-last_reviewed: 2026-12-08
+  - src/application/broker/broker-reset.ts
+last_reviewed: 2026-12-09
 ---
 
 # Security model
@@ -84,7 +85,7 @@ last line of defense.
 | Unbounded responses or redirects from a Management URL | Redirects never followed (the `Authorization` header is not re-sent); responses above 16 MB aborted; timeouts | `http-transport.ts` |
 | Broker impersonation with *skip verification* | Off by default, shown with a red warning in the form; only for test environments | `connection-form-dialog.tsx` |
 | Server locked to one broker | `ALLOW_CONNECTION_MANAGEMENT=false` hides saved connections and refuses managing and testing them | `ConnectionService` |
-| Damage to resources the app did not create | External resources read-only unless `ALLOW_UNMANAGED_WRITES`; creating an existing name refused | `access-policy.ts`, `AccessGuard.beforeCreate` |
+| Damage to resources the app did not create | External resources read-only unless `ALLOW_UNMANAGED_WRITES`; creating an existing name refused; *Clear what I created* deletes only managed, non-protected resources; ready-made scenarios never delete anything | `access-policy.ts`, `AccessGuard.beforeCreate`, `BrokerReset` |
 | Damage to critical resources | `PROTECTED_RESOURCES` globs never writable; system exchanges never deleted | `modifyDenial`, `deleteDenial` |
 | Accidental destructive call | Typed name confirmation (`?confirm=<name>`) for delete, purge and move | `assertCanDestroy` |
 | Read-only deployments changing state | `READ_ONLY` blocks writes and does not start the simulation | `assertWritable`, `ApplicationLifecycle` |

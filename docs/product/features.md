@@ -9,7 +9,7 @@ sources:
   - src/app/api
   - src/domain/broker
   - src/domain/connections
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # Features
@@ -181,7 +181,8 @@ Removes every ready message. Requires the typed name (`?confirm=<name>`) and mod
 ## F-11 Simulated producers
 
 Producers and consumers belong to the collapsible **Playground** section of the sidebar (collapsed by default; the
-choice is kept in the browser's `localStorage` key `flow-playground-open`).
+choice is kept in the browser's `localStorage` key `flow-playground-open`). They run inside the server process over
+AMQP (amqplib, `AmqpMessageBus`), not in the browser, so they keep running while no tab is open.
 
 - Target: an exchange (with routing key) or a queue. Payload template variables: `{{n}}` (sequence), `{{rand}}`
   (0–999), `{{ts}}` (ISO time), `{{uuid}}`. A routing key `a|b|c` picks one option at random per message.
@@ -244,6 +245,8 @@ with `*`/`?` are globs over the whole name. Matching resources are shown with th
 here* hides external resources (`scope=managed`). The filter is applied server-side (`filter`, `scope` query
 parameters) and is debounced in the UI (300 ms).
 
+![Canvas filtered by a glob](../images/filter.png)
+
 ## F-18 Export and import
 
 - **Export** downloads the visible topology (respecting search and scope, ignoring the canvas limit) as versioned
@@ -279,10 +282,11 @@ mode because it does not touch the broker, but viewers cannot do it.
 English by default; the switch on the home screen and in the top bar (`LocaleSwitch`) changes the whole interface, API error messages and event log text to
 Brazilian Portuguese. The choice is stored in the `flow-locale` cookie. See [Internationalization](../reference/i18n.md).
 
+![Canvas with the interface in Portuguese](../images/canvas-pt.png)
+
 ## F-23 In-app help
 
-A help dialog explains the canvas, connections, simulation, protections and scenarios, with the same images as the
-README. The sidebar also holds a legend of node and edge types.
+A help dialog explains the canvas, connections, simulation, protections and scenarios. The sidebar also holds a legend of node and edge types.
 
 ## F-24 Authentication and profiles
 
