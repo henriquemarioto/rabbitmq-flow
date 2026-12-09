@@ -12,6 +12,7 @@ const pastedUrl = `${E2E.amqpUrl.startsWith('amqps') ? 'amqps' : 'amqp'}://${E2E
 interface Summary {
   id: string;
   name: string;
+  endpoint: unknown;
 }
 
 async function connections(request: APIRequestContext): Promise<{ text: string; list: Summary[] }> {
@@ -121,5 +122,31 @@ test('the viewer cannot activate connections', async ({ browser }) => {
   expect(response.status()).toBe(403);
   const test = await context.request.post('/api/connections/test', { headers: csrf, data: { host: 'localhost' } });
   expect(test.status()).toBe(403);
+  await context.close();
+});
+
+test('the viewer sees no address, user or TLS data of any connection', async ({ browser }) => {
+  const context = await browser.newContext({ httpCredentials: E2E.viewer, viewport: { width: 1600, height: 950 } });
+  const response = await context.request.get('/api/connections');
+  expect(response.ok()).toBe(true);
+  const text = await response.text();
+  const list = (JSON.parse(text) as { connections: Summary[] }).connections;
+  // A do `.env` e as salvas pelos testes anteriores.
+  expect(list.map((c) => c.name)).toEqual(expect.arrayContaining(['Environment (.env)', 'E2E saved', 'E2E prod']));
+  for (const connection of list) expect(connection.endpoint, connection.name).toBeNull();
+  expect(text).not.toContain(E2E.brokerUser.username);
+  expect(text).not.toContain(E2E.brokerUser.password);
+  expect(text).not.toContain(E2E.management.url);
+  expect(text).not.toMatch(/"host"|"username"|"managementUrl"|"hasCa"/);
+
+  const page = await context.newPage();
+  await page.goto('/');
+  const card = page.getByRole('article', { name: 'E2E saved' });
+  await expect(card).toBeVisible();
+  await expect(card.getByText('Hidden: only admins see the address and user')).toBeVisible();
+  await expect(card.getByText(E2E.brokerUser.username)).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Environment (.env)' }).getByText('Hidden: only admins see the address and user')).toBeVisible();
   await context.close();
 });

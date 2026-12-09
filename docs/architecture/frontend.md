@@ -11,7 +11,7 @@ sources:
   - src/app/page.tsx
   - src/app/canvas/page.tsx
   - src/i18n/react.tsx
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # Frontend architecture
@@ -40,7 +40,8 @@ in `model/` so it can be unit-tested without a browser.
 features/connections/
 ├── api/          connections-api.ts (typed client for /api/connections/*)
 ├── model/        connection-form.ts (pure: URL → fields, derived Management URL, create/patch inputs,
-│                 test result → i18n keys)
+│                 test result → i18n keys; hasEndpoint() narrows a summary to an EditableConnection,
+│                 the only kind formFromSummary() accepts)
 ├── commands/     use-connection-commands.ts (create, edit, delete with typed name, test, list vhosts,
 │                 open → activate + router.push('/canvas'), deactivate)
 ├── hooks/        use-connections.ts (GET /api/connections)

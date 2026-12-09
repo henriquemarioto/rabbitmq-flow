@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConnectionProfile } from '@/domain/connections';
+import { ANONYMOUS } from '@/domain/access';
 import { isAppError } from '@/domain/shared/errors';
 import { connectionCreateSchema, connectionPatchSchema, connectionTestSchema, type ConnectionCreateInput } from '@/shared/api/schemas';
 import { FakeActive, FakeProbe, MemoryAppState, MemoryVault } from '@/test/connection-fakes';
@@ -7,6 +8,7 @@ import { ConnectionService, type ConnectionServiceDeps } from './connection-serv
 
 const PASSWORD = 'S3cr3t!pw';
 const ADMIN = { user: 'alice', role: 'admin' as const };
+const VIEWER = { user: 'bob', role: 'viewer' as const };
 const CA = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----';
 
 const envProfile: ConnectionProfile = {
@@ -80,12 +82,71 @@ describe('ConnectionService', () => {
   it('list nunca contém senha nem PEM da CA', () => {
     const service = build();
     service.create(input({ tls: { caPem: CA } }));
-    const listed = service.list();
+    const listed = service.list(ADMIN);
     const text = JSON.stringify(service.page(ADMIN));
     expect(text).not.toContain(PASSWORD);
     expect(text).not.toContain('BEGIN CERTIFICATE');
     expect(text).not.toMatch(/"password"|"caPem"|"secret"/);
-    expect(listed[1]).toMatchObject({ hasPassword: true, tls: { hasCa: true, skipVerify: false } });
+    expect(listed[1]).toMatchObject({ hasPassword: true, endpoint: { tls: { hasCa: true, skipVerify: false } } });
+  });
+
+  it('leitor recebe endpoint null no .env e no cofre, sem endereço, usuário nem dados de CA', () => {
+    const service = build();
+    service.create(input({ name: 'Orders', host: 'mq.secret-host.internal', username: 'orders-app', managementUrl: 'https://mgmt.secret-host.internal:15671', tls: { caPem: CA, skipVerify: true } }));
+    service.create(input({ name: 'Billing', host: 'billing.secret-host.internal', username: 'billing-app', managementUrl: 'http://billing.secret-host.internal:15672' }));
+    const page = service.page(VIEWER);
+    expect(page.connections.map((c) => [c.id, c.endpoint])).toEqual([
+      ['env', null],
+      ['c2', null],
+      ['c1', null],
+    ]);
+    expect(service.list(VIEWER).every((c) => c.endpoint === null)).toBe(true);
+    // O resto do resumo continua lá: nome, vhost e proteções.
+    expect(page.connections.find((c) => c.id === 'c1')).toMatchObject({ name: 'Orders', vhost: '/', hasPassword: true });
+
+    const text = JSON.stringify(page);
+    for (const leaked of [
+      'localhost', 'guest', 'http://localhost:15672',
+      'mq.secret-host.internal', 'orders-app', 'https://mgmt.secret-host.internal:15671',
+      'billing.secret-host.internal', 'billing-app', 'http://billing.secret-host.internal:15672',
+      'secret-host', 'BEGIN CERTIFICATE', PASSWORD,
+    ]) {
+      expect(text, leaked).not.toContain(leaked);
+    }
+    expect(text).not.toMatch(/"host"|"port"|"username"|"managementUrl"|"scheme"|"tls"|"hasCa"|"skipVerify"|"caPem"/);
+  });
+
+  it.each([
+    ['administrador', ADMIN],
+    ['sessão anônima (auth desligada)', ANONYMOUS],
+  ])('%s recebe o endpoint completo do .env e do cofre', (_, session) => {
+    const service = build();
+    service.create(input({ host: 'mq.example.com', username: 'app', managementUrl: 'https://mq.example.com:15671', tls: { caPem: CA, skipVerify: false } }));
+    const [env, saved] = service.page(session).connections;
+    expect(env?.endpoint).toEqual({
+      scheme: 'amqp',
+      host: 'localhost',
+      port: 5672,
+      username: 'guest',
+      managementUrl: 'http://localhost:15672',
+      tls: { hasCa: false, skipVerify: false },
+    });
+    expect(saved?.endpoint).toMatchObject({
+      host: 'mq.example.com',
+      port: 5672,
+      username: 'app',
+      managementUrl: 'https://mq.example.com:15671',
+      tls: { hasCa: true, skipVerify: false },
+    });
+    expect(JSON.stringify(service.page(session))).not.toContain('BEGIN CERTIFICATE');
+  });
+
+  it('create e update devolvem o endpoint (são escritas de administrador)', async () => {
+    const service = build();
+    const created = service.create(input());
+    expect(created.endpoint).toMatchObject({ host: 'mq.example.com', username: 'app' });
+    const updated = await service.update(created.id, connectionPatchSchema.parse({ host: 'mq2.example.com', password: 'pw2' }));
+    expect(updated.endpoint).toMatchObject({ host: 'mq2.example.com' });
   });
 
   it('lista a conexão do .env primeiro e as salvas pelo último uso', () => {
@@ -93,7 +154,7 @@ describe('ConnectionService', () => {
     service.create(input({ name: 'A' }));
     service.create(input({ name: 'B' }));
     appState.state.lastUsed = { c2: '2026-02-01T00:00:00.000Z' };
-    expect(service.list().map((c) => [c.id, c.editable])).toEqual([
+    expect(service.list(ADMIN).map((c) => [c.id, c.editable])).toEqual([
       ['env', false],
       ['c2', true],
       ['c1', true],
@@ -104,7 +165,7 @@ describe('ConnectionService', () => {
     const service = build();
     service.create(input({ name: 'A' }));
     appState.state.lastVhost = { c1: 'orders', env: 'other' };
-    const byId = Object.fromEntries(service.list().map((c) => [c.id, c.lastVhost]));
+    const byId = Object.fromEntries(service.list(ADMIN).map((c) => [c.id, c.lastVhost]));
     expect(byId).toEqual({ env: null, c1: 'orders' });
   });
 
@@ -220,7 +281,7 @@ describe('ConnectionService', () => {
     expect(await code(() => service.test(connectionTestSchema.parse({ ...input() })))).toBe('FORBIDDEN');
     expect(await code(() => service.vhosts({ host: 'x' }))).toBe('FORBIDDEN');
     expect(await code(() => service.resolve('c9'))).toBe('FORBIDDEN');
-    expect(service.list().map((c) => c.id)).toEqual(['env']);
+    expect(service.list(ADMIN).map((c) => c.id)).toEqual(['env']);
     expect(service.page(ADMIN).managementAllowed).toBe(false);
     await service.activate('env');
     expect(await service.vhosts({ id: 'env' })).toEqual(['/', 'orders']);
@@ -233,7 +294,7 @@ describe('ConnectionService', () => {
       vhost: 'v2',
       access: { readOnly: true, readOnlySource: 'global', protectedPatterns: ['audit', 'orders.*'] },
     });
-    expect(service.list()[1]?.effective).toEqual({ readOnly: true, readOnlySource: 'global' });
+    expect(service.list(ADMIN)[1]?.effective).toEqual({ readOnly: true, readOnlySource: 'global' });
   });
 
   it('cofre trancado: escrita e ativação recusadas com 409', async () => {

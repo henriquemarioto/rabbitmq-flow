@@ -1,20 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import type { ConnectionSummary, ConnectionTestResult } from '@/shared/contracts';
-import { describeTestResult, emptyForm, formFromSummary, formFromUrl, toCreateInput, toPatchInput, toTestInput, updateForm } from './connection-form';
+import type { ConnectionTestResult } from '@/shared/contracts';
+import {
+  describeTestResult,
+  emptyForm,
+  formFromSummary,
+  formFromUrl,
+  hasEndpoint,
+  toCreateInput,
+  toPatchInput,
+  toTestInput,
+  updateForm,
+  type EditableConnection,
+} from './connection-form';
 
-const summary: ConnectionSummary = {
+const summary: EditableConnection = {
   id: 'c1',
   name: 'Orders',
   source: 'vault',
   editable: true,
   environment: 'staging',
-  scheme: 'amqps',
-  host: 'mq.example.com',
-  port: 5671,
+  endpoint: {
+    scheme: 'amqps',
+    host: 'mq.example.com',
+    port: 5671,
+    username: 'app',
+    managementUrl: 'https://mq.example.com:15671',
+    tls: { hasCa: true, skipVerify: false },
+  },
   vhost: 'orders',
-  username: 'app',
-  managementUrl: 'https://mq.example.com:15671',
-  tls: { hasCa: true, skipVerify: false },
   settings: { readOnly: false, allowUnmanagedWrites: false, protectedPatterns: ['a', 'b.*'] },
   effective: { readOnly: false, readOnlySource: null },
   hasPassword: true,
@@ -94,5 +107,11 @@ describe('formulário de conexão', () => {
     expect(view.management.message).toEqual({ key: 'connection.test.okVersion', params: { ms: 9, version: '4.1.0' } });
     expect(view.warnings.map((w) => w.key)).toEqual(['connection.test.monitoringWarning']);
     expect(describeTestResult({ ...result, amqp: { ok: false, failure: null, detail: null, latencyMs: 1 } }).amqp.message.key).toBe('connectionFailure.unknown');
+  });
+
+  it('hasEndpoint: só a conexão com endpoint (administrador) pode ir para o formulário de edição', () => {
+    expect(hasEndpoint(summary)).toBe(true);
+    const hidden = { ...summary, endpoint: null };
+    expect(hasEndpoint(hidden)).toBe(false);
   });
 });
