@@ -1,0 +1,144 @@
+---
+title: Deployment
+description: How to run RabbitMQ Flow with Docker Compose, the published image, Node.js or Kubernetes, and the production checklist.
+audience: operators
+sources:
+  - Dockerfile
+  - docker-compose.yml
+  - docker-compose.external.yml
+  - rabbitmq/rabbitmq.conf
+  - .github/workflows/release.yml
+  - src/server/boot.ts
+last_reviewed: 2026-12-07
+---
+
+# Deployment
+
+RabbitMQ Flow ships as one container (or one Node.js process) listening on port 3000. It needs network access to
+the broker's AMQP port and Management API, and a small persistent directory for its state. Run **one replica per
+vhost** ([ADR-0004](../architecture/decisions/0004-json-file-state.md)).
+
+## Options
+
+| Option | Use when | Command |
+| --- | --- | --- |
+| Compose with a local broker | Demos, learning, local development of topologies | `docker compose up -d --build` |
+| Compose against an existing broker | A team instance on a VM | `cp .env.example .env` → edit → `docker compose -f docker-compose.external.yml up -d --build` |
+| Published image | Any container platform | `docker run … ghcr.io/henriquemarioto/rabbitmq-flow:<version>` |
+| Node.js | No containers | `npm ci && npm run build && npm start` (variables in the environment or `.env.local`) |
+| Kubernetes | Cluster deployments | See [below](#kubernetes) |
+
+### Compose with a local broker (`docker-compose.yml`)
+
+- `rabbitmq` service: `rabbitmq:4-management-alpine`, guest/guest, `rabbitmq/rabbitmq.conf` mounted
+  (`collect_statistics_interval = 1000` so counts feel live, `loopback_users = none` so guest works over the Docker
+  network), health check `rabbitmq-diagnostics -q ping`, volume `rabbitmq-data`.
+- `app` service: built from the Dockerfile, waits for a healthy broker, `MANAGEMENT_UI_URL=http://localhost:15672`,
+  volume `app-data` at `/app/data`.
+- All ports are bound to `127.0.0.1`: dashboard on 8080, Management UI on 15672, AMQP on 5672.
+- Stop with `docker compose down` (`-v` also deletes broker data and the saved layout). Update with
+  `git pull && docker compose up -d --build`.
+
+### Compose against an existing broker (`docker-compose.external.yml`)
+
+Reads `.env`, keeps state in the `app-data` volume, restarts `unless-stopped` and binds `127.0.0.1:8080`. Change the
+binding to `8080:3000` only when authentication (`AUTH_*`) or an authenticating proxy is in place.
+
+### Published image
+
+Pushing a tag `vX.Y.Z` triggers `release.yml`, which pushes `ghcr.io/<owner>/<repo>` with tags `X.Y.Z`, `X.Y` and `latest`
+for `linux/amd64` and `linux/arm64`. Until the first tag is pushed there is no published image; build locally with
+`docker build -t rabbitmq-flow .`.
+
+```bash
+docker run -d --name rabbitmq-flow -p 127.0.0.1:8080:3000 \
+  -e RABBITMQ_URL='amqps://user:pass@rabbit.example.com/prod' \
+  -e RABBITMQ_MGMT_URL='https://rabbit.example.com' \
+  -e AUTH_USERNAME=admin -e AUTH_PASSWORD='change-me' \
+  -v rabbitmq-flow-data:/app/data \
+  ghcr.io/henriquemarioto/rabbitmq-flow:latest
+```
+
+## The container image
+
+| Property | Value |
+| --- | --- |
+| Base | `node:22-alpine`, multi-stage (`deps` → `build` → `runtime`) |
+| Output | Next.js `standalone` server (`node server.js`) plus static assets |
+| User | Non-root `app` (owns `/app/data`) |
+| Port | `3000` (`PORT`), host `0.0.0.0` |
+| Volume | `/app/data` (`DATA_DIR`) |
+| Health check | `wget http://127.0.0.1:3000/api/health` every 30 s (start period 20 s) |
+| Signals | SIGTERM/SIGINT flush the state file and close AMQP before exiting |
+
+## Kubernetes
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: rabbitmq-flow }
+spec:
+  replicas: 1                      # never more than one per vhost
+  strategy: { type: Recreate }     # avoid two pods sharing the volume during rollout
+  selector: { matchLabels: { app: rabbitmq-flow } }
+  template:
+    metadata: { labels: { app: rabbitmq-flow } }
+    spec:
+      # If the volume is not writable, set securityContext.fsGroup to the gid of the image's "app" group
+      # (`docker run --rm --entrypoint id <image> app`).
+      containers:
+        - name: app
+          image: ghcr.io/henriquemarioto/rabbitmq-flow:X.Y.Z   # a released tag
+          ports: [{ containerPort: 3000 }]
+          envFrom: [{ secretRef: { name: rabbitmq-flow-env } }]
+          volumeMounts: [{ name: data, mountPath: /app/data }]
+          livenessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+          readinessProbe:
+            httpGet: { path: /api/ready, port: 3000 }
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: rabbitmq-flow-data }
+```
+
+Keep credentials in a Secret, expose the Service only through an Ingress with TLS and authentication.
+
+## RabbitMQ permissions
+
+| Use | User tags | Vhost permissions (configure / write / read) |
+| --- | --- | --- |
+| View only (`READ_ONLY=true`) | `monitoring` | `^$` / `^$` / `.*` |
+| Create and simulate (default) | `management`, `policymaker` | `.*` / `.*` / `.*`, or restricted to a prefix such as `^demo\..*` |
+
+`policymaker` is required to set DLX policies; `monitoring` is required to see other users' connections.
+
+## Production checklist
+
+- [ ] Authentication (`AUTH_*`) or an authenticating proxy; TLS terminated in front.
+- [ ] Least-privilege RabbitMQ user; `READ_ONLY=true` if the purpose is observation.
+- [ ] `ALLOW_UNMANAGED_WRITES=false` (default) and critical names in `PROTECTED_RESOURCES`.
+- [ ] Persistent volume at `/app/data`; exactly one replica.
+- [ ] Liveness on `/api/health`, readiness on `/api/ready`.
+- [ ] Stdout collected (audit lines) and/or `AUDIT_LOG_FILE` on the volume.
+- [ ] `VISIBLE_RESOURCES` / `MAX_CANVAS_RESOURCES` tuned for large vhosts.
+- [ ] `RABBITMQ_HEARTBEAT` kept (default 30 s) when a load balancer sits between app and broker.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| Process exits with `Invalid configuration: …` | A variable failed validation; see [Configuration](../reference/configuration.md) |
+| Log repeats `Waiting for RabbitMQ at …` | AMQP unreachable or credentials wrong; the app keeps retrying every 2 s |
+| `/api/ready` returns 503 with `management: false` | Wrong `RABBITMQ_MGMT_URL`, plugin disabled, or the user lacks a management tag |
+| 502 errors in the UI | Management API errors (5xx, timeout, or 401 for the dashboard's own credentials) |
+| Everything shows as *external* after a redeploy | `DATA_DIR` was not persisted; the registry was lost (safe, but resources are now read-only) |
+| No *Application* nodes | The Management user lacks the `monitoring` tag |
+| Counts lag on external queues | Broker statistics interval (`collect_statistics_interval`, default 5 s) |
+
+## Related documents
+
+- [Configuration](../reference/configuration.md)
+- [Security model](../security/security-model.md)
+- [Observability](observability.md)
+- [CI/CD](ci-cd.md)

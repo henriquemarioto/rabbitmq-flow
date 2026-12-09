@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "docs:check": "node scripts/check-docs.mts",
     "media": "node scripts/capture-media.mts"
   },
   "dependencies": {
