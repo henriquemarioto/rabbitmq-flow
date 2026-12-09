@@ -210,7 +210,8 @@ format and belongs to the environment connection.
 
 | DTO | Fields |
 | --- | --- |
-| `ConnectionSummary` | `id, name, source, editable, environment, scheme, host, port, vhost, username, managementUrl, tls { hasCa, skipVerify }, settings, effective { readOnly, readOnlySource }, hasPassword, lastUsedAt, active` (never the password or the CA PEM) |
+| `ConnectionSummary` | `id, name, source, editable, environment, endpoint: ConnectionEndpoint \| null, vhost, settings, effective { readOnly, readOnlySource }, hasPassword, lastUsedAt, lastVhost, active` (never the password or the CA PEM). `endpoint` is `null` for viewer sessions |
+| `ConnectionEndpoint` | `scheme, host, port, username, managementUrl, tls { hasCa, skipVerify }` (admins only) |
 | `ConnectionsPage` | `connections[], activeId, activeVhost, vault { state: ok\|empty\|locked, keySource: env\|file }, managementAllowed, session` |
 | `ActiveConnectionInfo` | `id, name, environment, source, readOnlySource, epoch` (also in `Topology.settings.connection`) |
 | `ConnectionTestResult` | `amqp { ok, failure, detail, latencyMs }`, `management { …, version, tags[], missingMonitoring }` |

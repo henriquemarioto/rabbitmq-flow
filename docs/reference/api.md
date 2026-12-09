@@ -10,7 +10,7 @@ sources:
   - src/server/http/request-guard.ts
   - src/shared/api/headers.ts
   - src/shared/api/http-client.ts
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # HTTP API
@@ -151,7 +151,7 @@ and vhost listing with form fields answer 403, and only the environment connecti
 
 | Method & path | Body / query | Description |
 | --- | --- | --- |
-| `GET /api/connections` | — | Readable by every authenticated profile. `ConnectionsPage { connections: ConnectionSummary[], activeId, activeVhost, vault: { state, keySource }, managementAllowed, session }`. Summaries never contain passwords or the CA PEM (`hasPassword`, `tls.hasCa`). |
+| `GET /api/connections` | — | Readable by every authenticated profile. `ConnectionsPage { connections: ConnectionSummary[], activeId, activeVhost, vault: { state, keySource }, managementAllowed, session }`. Each summary's `endpoint` (scheme, host, port, username, Management URL, TLS flags) is `null` for viewers; admins (and everyone when auth is disabled) receive it. Summaries never contain passwords or the CA PEM (`hasPassword`, `endpoint.tls.hasCa`). |
 | `POST /api/connections` | `{ name (1–100), scheme: amqp\|amqps = amqp, host (hostname or [IPv6], ≤ 253), port (1–65535), vhost = "/" (≤ 255), username (≤ 255), password (1–1024), managementUrl (http/https, no credentials, query or fragment, ≤ 2048), environment: dev\|staging\|prod = dev, readOnly?, allowUnmanagedWrites?, protectedPatterns? (comma-separated, ≤ 50 globs), tls? { caPem (PEM ≤ 64 KB) \| null, skipVerify = false } }` | Saves a connection in the vault. `readOnly` defaults to `true` for `prod`. Returns `ConnectionSummary`. 409 when the vault is locked. |
 | `PATCH /api/connections/{id}` | Any subset of the fields above; absent fields keep their value; no `password` keeps the saved one; `tls.caPem: null` removes the CA | Updates. Without `password`, changing scheme, host, port or Management URL, enabling `skipVerify` or setting another CA → 400 (`connection.passwordRequired`). Editing the active connection recreates its session (new epoch). 403 for `env`. |
 | `DELETE /api/connections/{id}?confirm={name}` | — | Deletes the connection (deactivating it first if active), its last-use data and its state files. Requires the exact connection name. 403 for `env`. |

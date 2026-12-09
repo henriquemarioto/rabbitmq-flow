@@ -495,6 +495,7 @@ export const pt: Dictionary = {
   'home.saved': 'Conexão "{name}" salva',
   'home.disconnect': 'Desconectar',
   'home.readOnly': 'somente leitura',
+  'home.endpointHidden': 'Oculto: só administradores veem o endereço e o usuário',
   'home.viewerHint': 'Seu perfil é somente leitura (leitor): só um admin pode abrir ou gerenciar conexões.',
   'home.managementDisabled': 'Este servidor só permite a conexão do ambiente (.env) (ALLOW_CONNECTION_MANAGEMENT=false).',
   'home.loadFailed': 'Não foi possível carregar as conexões: {reason}',

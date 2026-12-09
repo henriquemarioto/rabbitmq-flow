@@ -1,7 +1,7 @@
 import { DEFAULT_AMQP_PORT, defaultManagementUrl, ENVIRONMENT_COLOR, parseAmqpUrl, type AmqpScheme, type CheckResult, type Environment } from '@/domain/connections';
 import { msg, type Message } from '@/i18n';
 import type { ConnectionCreateInput, ConnectionPatchInput, ConnectionTestInput } from '@/shared/api/schemas';
-import type { ConnectionSummary, ConnectionTestResult } from '@/shared/contracts';
+import type { ConnectionEndpoint, ConnectionSummary, ConnectionTestResult } from '@/shared/contracts';
 
 /** Estado do formulário de conexão (tudo como texto, como nos inputs). */
 export interface ConnectionForm {
@@ -54,25 +54,31 @@ export function emptyForm(): ConnectionForm {
   };
 }
 
+/** Conexão com o endpoint visível (só administradores o recebem): a única que dá para editar. */
+export type EditableConnection = ConnectionSummary & { endpoint: ConnectionEndpoint };
+
+export const hasEndpoint = (connection: ConnectionSummary): connection is EditableConnection => connection.endpoint !== null;
+
 /** Formulário de edição: a senha nunca vem do servidor (fica vazia = manter). */
-export function formFromSummary(summary: ConnectionSummary): ConnectionForm {
+export function formFromSummary(summary: EditableConnection): ConnectionForm {
+  const { endpoint } = summary;
   return {
     ...emptyForm(),
     name: summary.name,
-    scheme: summary.scheme,
-    host: summary.host,
-    port: String(summary.port),
+    scheme: endpoint.scheme,
+    host: endpoint.host,
+    port: String(endpoint.port),
     vhost: summary.vhost,
-    username: summary.username,
-    managementUrl: summary.managementUrl,
-    managementUrlEdited: summary.managementUrl !== defaultManagementUrl(summary.scheme, summary.host),
+    username: endpoint.username,
+    managementUrl: endpoint.managementUrl,
+    managementUrlEdited: endpoint.managementUrl !== defaultManagementUrl(endpoint.scheme, endpoint.host),
     environment: summary.environment,
     readOnly: summary.settings.readOnly,
     readOnlyEdited: true,
     allowUnmanagedWrites: summary.settings.allowUnmanagedWrites,
     protectedPatterns: summary.settings.protectedPatterns.join(', '),
-    hasSavedCa: summary.tls.hasCa,
-    skipVerify: summary.tls.skipVerify,
+    hasSavedCa: endpoint.tls.hasCa,
+    skipVerify: endpoint.tls.skipVerify,
   };
 }
 

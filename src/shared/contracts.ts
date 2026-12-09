@@ -136,8 +136,21 @@ export interface Readiness {
 // ------------------------------------------------------------------ conexões
 
 /**
- * Conexão como a tela inicial a vê. Senhas e o PEM da CA nunca saem do servidor:
- * só `hasPassword` e `tls.hasCa`.
+ * Endereço e usuário de uma conexão (só para administradores). Senhas e o PEM da CA
+ * nunca saem do servidor: só `tls.hasCa`.
+ */
+export interface ConnectionEndpoint {
+  scheme: AmqpScheme;
+  host: string;
+  port: number;
+  username: string;
+  managementUrl: string;
+  tls: { hasCa: boolean; skipVerify: boolean };
+}
+
+/**
+ * Conexão como a tela inicial a vê. O leitor recebe `endpoint: null`: ele não ativa nem
+ * gerencia conexões, então não precisa saber onde ficam os outros brokers nem com que usuário.
  */
 export interface ConnectionSummary {
   id: string;
@@ -147,13 +160,9 @@ export interface ConnectionSummary {
   /** Pode ser editada e apagada pela interface (conexões do cofre, com gerenciamento liberado). */
   editable: boolean;
   environment: Environment;
-  scheme: AmqpScheme;
-  host: string;
-  port: number;
+  /** Endereço, usuário e TLS; `null` para o leitor. */
+  endpoint: ConnectionEndpoint | null;
   vhost: string;
-  username: string;
-  managementUrl: string;
-  tls: { hasCa: boolean; skipVerify: boolean };
   settings: ConnectionSettings;
   /** Proteção efetiva ao ativar (o READ_ONLY do servidor vence a configuração da conexão). */
   effective: { readOnly: boolean; readOnlySource: 'global' | 'connection' | null };

@@ -74,9 +74,9 @@ last line of defense.
 | Clickjacking | `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'` | `next.config.ts` |
 | MIME sniffing / referrer leaks | `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, no `X-Powered-By` | `next.config.ts` |
 | Viewer changes something | Every write (including peek, layout, clearing the log, connection management and activation) denied to viewers | `route()`, `appRoute()` |
-| Viewer reads cluster data or other brokers | Health panel, definitions export and environment diff are admin-only (`adminOnly`) | `route-handler.ts` |
+| Viewer reads cluster data or other brokers | Health panel, definitions export and environment diff are admin-only (`adminOnly`); saved connections' endpoints are `null` for viewers | `route-handler.ts`, `ConnectionService.list` |
 | Write lands on the wrong broker (another tab switched connection or vhost, or the active connection was edited) | Broker writes must carry `X-Connection-Id`, `X-Connection-Vhost` and the session epoch `X-Connection-Session`; any mismatch → 409 `CONNECTION_CHANGED`, the UI reloads and names the active connection | `assertSameConnection`, `http-client.ts` |
-| Saved passwords leak through the API | Passwords and CA PEMs never returned (`hasPassword`, `tls.hasCa`); summaries built from an explicit field list; form password field is `new-password` | `ConnectionService.summarize`, `secrets.test.ts` |
+| Saved passwords leak through the API | Passwords and CA PEMs never returned (`hasPassword`, `endpoint.tls.hasCa`); summaries built from an explicit field list; form password field is `new-password` | `ConnectionService.summarize`, `secrets.test.ts` |
 | Saved password sent to an attacker-chosen server | Without a new password, the saved one is used only for the same scheme, host, port and Management URL, and only with TLS as strict as saved (enabling *skip verification* or changing the CA requires the password; removing the CA does not) | `assertSameEndpoint` |
 | Vault file stolen or tampered | AES-256-GCM with a random IV per write and an authenticated envelope; a wrong key or modified file locks the vault, which is never overwritten | `vault-cipher.ts`, `EncryptedConnectionVault` |
 | Key file overwritten or exposed | Generated once with an exclusive temporary file (`0600`), `fsync` and `link` (never replaces an existing key); warning when its permissions are wider than `0600`; startup, home-screen and `/api/health` warning to set `CONNECTIONS_ENCRYPTION_KEY` on servers; the env key is never logged or echoed in errors | `vault-key.ts`, `env.ts`, `boot.ts` |
@@ -136,10 +136,17 @@ publish endpoints, so the same rules apply.
 - **Storage**: saved connections are encrypted at rest ([ADR-0011](../architecture/decisions/0011-encrypted-connection-vault.md)).
   The environment connection's password stays in the process environment. Secrets live only in the vault, the
   `ConnectionService` and the active `ConnectionSession`.
-- **Exposure**: `GET /api/connections` is readable by every authenticated profile (viewers included, and anyone
-  when auth is disabled) and returns, for each connection, host, port, vhost, username and Management URL — never
-  the password or the CA. `GET /api/health` is public and exposes only `connected` and the `vaultKeyGenerated`
-  warning, no names or hosts.
+- **Exposure**: `GET /api/connections` is readable by every authenticated profile, but the endpoint of each
+  connection (`endpoint`: scheme, host, port, username, Management URL and TLS flags) is only returned to admins
+  (and to everyone when auth is disabled, since that is the admin profile). Viewers get `endpoint: null` and see
+  only name, environment, vhost, protections, last use and whether it is active; the decision is taken in
+  `ConnectionService.list` from the session role. Passwords and the CA PEM are never returned to anyone.
+  `GET /api/health` is public and exposes only `connected` and the `vaultKeyGenerated` warning, no names or hosts.
+- **Accepted residual exposure**: viewers who open the canvas still see the *active* connection's Management UI
+  URL (`settings.managementUiUrl` in `GET /api/topology`, used by the top bar button), the broker node name
+  (`node` in `GET /api/overview`) and the AMQP usernames and source hosts of the client applications connected to
+  the active broker (`GET /api/topology?clients=1`). This is limited to the active broker; other saved connections
+  are never revealed.
 - **Credentials per connection**: vault connections use one username and password for AMQP and the Management API.
 - **Protections per connection**: new `prod` connections are read-only by default; global `READ_ONLY` overrides
   every connection; `PROTECTED_RESOURCES` is added to each connection's patterns.
@@ -193,8 +200,8 @@ publish endpoints, so the same rules apply.
 - The vault key is stored next to the vault unless `CONNECTIONS_ENCRYPTION_KEY` is set; there is no key rotation.
 - The active connection is process-wide: an admin switching it affects every user and tab.
 - Browser notifications show queue and connection names outside the browser (for example on a lock screen).
-- The connection list (`GET /api/connections`) reveals hosts, usernames and Management URLs of saved connections to
-  viewers.
+- Viewers can read the active connection's Management UI URL (`GET /api/topology`) and broker node name
+  (`GET /api/overview`); hosts and usernames of the other saved connections stay admin-only.
 
 ## Related documents
 

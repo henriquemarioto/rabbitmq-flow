@@ -4,7 +4,6 @@ import { useId, useState, type ChangeEvent } from 'react';
 import { AMQP_SCHEMES, ENVIRONMENTS } from '@/domain/connections';
 import type { Message } from '@/i18n';
 import { useI18n } from '@/i18n/react';
-import type { ConnectionSummary } from '@/shared/contracts';
 import { Badge, Button, Checkbox, Field, Input, Modal, Select, Textarea } from '@/ui';
 import type { ConnectionCommands } from '../commands/use-connection-commands';
 import {
@@ -16,13 +15,14 @@ import {
   updateForm,
   type CheckView,
   type ConnectionForm,
+  type EditableConnection,
   type TestResultView,
 } from '../model/connection-form';
 import styles from './connections.module.css';
 
 interface ConnectionFormDialogProps {
   /** `null` = nova conexão. */
-  editing: ConnectionSummary | null;
+  editing: EditableConnection | null;
   commands: ConnectionCommands;
   onClose(): void;
 }

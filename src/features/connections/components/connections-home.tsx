@@ -7,7 +7,7 @@ import type { ConnectionsPage, ConnectionSummary } from '@/shared/contracts';
 import { Badge, Button, EmptyState, Field, Input, LocaleSwitch, LogoIcon, Modal, ToastProvider } from '@/ui';
 import { useConnectionCommands, type ConnectionCommands } from '../commands/use-connection-commands';
 import { useConnections } from '../hooks/use-connections';
-import { environmentColor } from '../model/connection-form';
+import { environmentColor, hasEndpoint, type EditableConnection } from '../model/connection-form';
 import { ConnectionFormDialog } from './connection-form-dialog';
 import styles from './connections.module.css';
 
@@ -20,7 +20,7 @@ export function ConnectionsHome() {
   );
 }
 
-type Dialog = { kind: 'form'; editing: ConnectionSummary | null } | { kind: 'delete'; connection: ConnectionSummary } | null;
+type Dialog = { kind: 'form'; editing: EditableConnection | null } | { kind: 'delete'; connection: ConnectionSummary } | null;
 
 function Home() {
   const { t } = useI18n();
@@ -85,7 +85,7 @@ function Home() {
                 viewer={viewer}
                 canManage={canManage}
                 commands={commands}
-                onEdit={() => setDialog({ kind: 'form', editing: connection })}
+                onEdit={(editing) => setDialog({ kind: 'form', editing })}
                 onDelete={() => setDialog({ kind: 'delete', connection })}
               />
             ))}
@@ -127,7 +127,7 @@ interface ConnectionCardProps {
   viewer: boolean;
   canManage: boolean;
   commands: ConnectionCommands;
-  onEdit(): void;
+  onEdit(connection: EditableConnection): void;
   onDelete(): void;
 }
 
@@ -135,6 +135,8 @@ function ConnectionCard({ connection, viewer, canManage, commands, onEdit, onDel
   const { t, locale } = useI18n();
   const color = environmentColor(connection.environment);
   const isEnv = connection.source === 'env';
+  // O servidor só manda o endpoint para administradores (o leitor vê nome, ambiente e vhost).
+  const { endpoint } = connection;
   // Ativar troca a conexão do processo inteiro: o leitor só pode abrir a que já está ativa.
   const canOpen = !viewer || connection.active;
   const lastUsed = connection.lastUsedAt
@@ -158,23 +160,31 @@ function ConnectionCard({ connection, viewer, canManage, commands, onEdit, onDel
             )}
           </div>
           <dl className={styles.facts}>
-            <dt>Host</dt>
-            <dd className={styles.mono}>
-              {connection.scheme}://{connection.host}:{connection.port}
-            </dd>
+            <dt>{t('connection.form.host')}</dt>
+            {endpoint ? (
+              <dd className={styles.mono}>
+                {endpoint.scheme}://{endpoint.host}:{endpoint.port}
+              </dd>
+            ) : (
+              <dd>{t('home.endpointHidden')}</dd>
+            )}
             <dt>{t('connection.form.vhost')}</dt>
             <dd className={styles.mono}>{connection.vhost}</dd>
-            <dt>{t('connection.form.username')}</dt>
-            <dd className={styles.mono}>{connection.username}</dd>
+            {endpoint && (
+              <>
+                <dt>{t('connection.form.username')}</dt>
+                <dd className={styles.mono}>{endpoint.username}</dd>
+              </>
+            )}
           </dl>
           <p className={styles.lastUsed}>{lastUsed}</p>
           <div className={styles.actions}>
             <Button variant="primary" size="sm" disabled={!canOpen} title={canOpen ? undefined : t('home.viewerHint')} onClick={() => void commands.open(connection)}>
               {t('home.open')}
             </Button>
-            {connection.editable && canManage && (
+            {connection.editable && canManage && hasEndpoint(connection) && (
               <>
-                <Button size="sm" onClick={onEdit}>
+                <Button size="sm" onClick={() => onEdit(connection)}>
                   {t('home.edit')}
                 </Button>
                 <Button size="sm" variant="danger" onClick={onDelete}>
