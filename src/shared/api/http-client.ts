@@ -43,26 +43,54 @@ export function setConnectionErrorListener(listener: ConnectionErrorListener | n
   onConnectionError = listener;
 }
 
+function headers(hasBody: boolean): Record<string, string> {
+  return {
+    // Exigido pelo servidor em escritas e em leituras só de administrador ou auditadas
+    // (proteção CSRF, ver src/server/http/request-guard.ts e route-handler.ts).
+    'X-Requested-With': 'rabbitmq-flow',
+    ...(viewing
+      ? { [CONNECTION_ID_HEADER]: viewing.id, [CONNECTION_VHOST_HEADER]: encodeURIComponent(viewing.vhost), [CONNECTION_SESSION_HEADER]: viewing.epoch }
+      : {}),
+    ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+  };
+}
+
+async function failure(response: Response): Promise<ApiError> {
+  const error = (await response.json().catch(() => null)) as ApiErrorBody | null;
+  const code = error?.code ?? null;
+  if (code) onConnectionError?.(code);
+  return new ApiError(error?.error ?? `${response.status} ${response.statusText}`, response.status, code);
+}
+
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
-    headers: {
-      // Exigido pelo servidor em escritas (proteção CSRF, ver src/server/http/request-guard.ts).
-      'X-Requested-With': 'rabbitmq-flow',
-      ...(viewing
-        ? { [CONNECTION_ID_HEADER]: viewing.id, [CONNECTION_VHOST_HEADER]: encodeURIComponent(viewing.vhost), [CONNECTION_SESSION_HEADER]: viewing.epoch }
-        : {}),
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-    },
+    headers: headers(body !== undefined),
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
   });
-  const data: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = data as ApiErrorBody | null;
-    const code = error?.code ?? null;
-    if (code) onConnectionError?.(code);
-    throw new ApiError(error?.error ?? `${response.status} ${response.statusText}`, response.status, code);
-  }
-  return data as T;
+  if (!response.ok) throw await failure(response);
+  return (await response.json().catch(() => null)) as T;
+}
+
+/** Arquivo para baixar: o conteúdo e o nome sugerido pelo servidor (`Content-Disposition`). */
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string | null;
+}
+
+/**
+ * GET de um arquivo com os mesmos headers das outras chamadas. Um `<a download>` não mandaria o
+ * header anti-CSRF, que o servidor exige em leituras só de administrador.
+ */
+export async function download(path: string): Promise<DownloadedFile> {
+  const response = await fetch(`${BASE_URL}${path}`, { method: 'GET', headers: headers(false), cache: 'no-store' });
+  if (!response.ok) throw await failure(response);
+  return { blob: await response.blob(), filename: filenameOf(response.headers.get('content-disposition')) };
+}
+
+/** Nome do arquivo em `attachment; filename="x.json"`. */
+export function filenameOf(disposition: string | null): string | null {
+  const match = disposition?.match(/filename="([^"]+)"/);
+  return match?.[1] ?? null;
 }

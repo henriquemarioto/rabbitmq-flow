@@ -28,6 +28,14 @@ describe('RoutingTester', () => {
     expect(JSON.stringify(result)).not.toContain('secret');
   });
 
+  it('adivinhar o nome de uma fila oculta (default exchange) dá a mesma resposta que um nome inexistente', async () => {
+    const tester = new RoutingTester(admin(), ['app.*']);
+    const guessed = await tester.test({ exchange: '', routingKey: 'secret.q', headers: {} });
+    const missing = await tester.test({ exchange: '', routingKey: 'secret.x', headers: {} });
+    expect(guessed).toEqual(missing);
+    expect(guessed).toMatchObject({ queues: [], reason: 'noMatch', nearMisses: [], hidden: 0 });
+  });
+
   it('exchange oculta é tratada como inexistente', async () => {
     const result = await new RoutingTester(admin(), ['app.*']).test({ exchange: 'secret.in', routingKey: '', headers: {} });
     expect(result).toMatchObject({ queues: [], reason: 'exchangeNotFound', steps: [] });

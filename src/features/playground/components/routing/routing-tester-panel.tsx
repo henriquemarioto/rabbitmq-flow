@@ -97,7 +97,7 @@ function RoutingResultView({ state, onFocusNode }: { state: Extract<RoutingTeste
         </ul>
       )}
       {result.hidden > 0 && <p className={styles.muted}>{t('routing.hidden', { count: result.hidden })}</p>}
-      {result.reason && <p className={styles.reason}>{t(`routing.reason.${result.reason}`)}</p>}
+      {result.reason && <p className={styles.reason}>{t(`routing.reason.${result.reason}`, { type: result.unsupportedType ?? '' })}</p>}
 
       {result.steps.length > 0 && (
         <>

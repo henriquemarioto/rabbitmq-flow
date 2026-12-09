@@ -9,8 +9,6 @@ export interface ToolItem {
   label: string;
   hint?: string;
   disabled?: boolean;
-  /** Link de download (ex.: definitions.json): o item vira um `<a download>` em vez de chamar `onSelect`. */
-  href?: string;
   onSelect?(): void;
 }
 
@@ -44,26 +42,19 @@ export function ToolsMenu({ items }: { items: readonly ToolItem[] }) {
         <ul className={styles.menu} role="menu">
           {items.map((item) => (
             <li key={item.key} role="none">
-              {item.href && !item.disabled ? (
-                <a role="menuitem" className={styles.item} href={item.href} download onClick={() => setOpen(false)}>
-                  <b>{item.label}</b>
-                  {item.hint && <span className={styles.hint}>{item.hint}</span>}
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={styles.item}
-                  disabled={item.disabled}
-                  onClick={() => {
-                    setOpen(false);
-                    item.onSelect?.();
-                  }}
-                >
-                  <b>{item.label}</b>
-                  {item.hint && <span className={styles.hint}>{item.hint}</span>}
-                </button>
-              )}
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.item}
+                disabled={item.disabled}
+                onClick={() => {
+                  setOpen(false);
+                  item.onSelect?.();
+                }}
+              >
+                <b>{item.label}</b>
+                {item.hint && <span className={styles.hint}>{item.hint}</span>}
+              </button>
             </li>
           ))}
         </ul>

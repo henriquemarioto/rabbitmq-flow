@@ -28,7 +28,7 @@ import type {
   Topology,
   TopologyDiffView,
 } from '@/shared/contracts';
-import { request } from '@/shared/api/http-client';
+import { download, request } from '@/shared/api/http-client';
 
 const seg = encodeURIComponent;
 type Ok = { ok: true };
@@ -41,8 +41,8 @@ export const playgroundApi = {
   exportUrl: (query = '') => `/api/topology/export${query}`,
   importTopology: (snapshot: unknown) => request<ImportResult>('POST', '/topology/import', snapshot),
   saveLayout: (positions: Layout) => request<Ok>('PUT', '/layout', positions),
-  /** URL de download do `definitions.json` do vhost (só administradores). */
-  definitionsUrl: () => '/api/topology/definitions',
+  /** `definitions.json` do vhost (só administradores): baixado com `fetch` para levar o header anti-CSRF. */
+  definitions: () => download('/topology/definitions'),
 
   /** Painel de saúde (só leituras da Management API; só administradores). */
   health: () => request<HealthReport>('GET', '/diagnostics'),

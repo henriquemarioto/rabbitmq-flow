@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 import { activateEnv, dialog, loadScenario, node, open, resetAll, selectNode } from './support/dashboard';
 import { E2E } from './support/env';
 
+/** Header anti-CSRF: exigido também nas leituras só de administrador ou auditadas. */
+const CSRF = { 'X-Requested-With': 'rabbitmq-flow' };
+
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ request }) => {
@@ -106,7 +109,12 @@ test('the health panel explains the checks and definitions.json exports the vhos
   await health.getByRole('button', { name: 'Close' }).click();
   await expect(dialog(page)).toHaveCount(0);
 
-  const definitions = await page.request.get('/api/topology/definitions');
+  // O menu baixa com fetch (levando o header anti-CSRF) e salva com o nome sugerido pelo servidor.
+  await page.getByRole('button', { name: /Tools/ }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /Export definitions/ }).click()]);
+  expect(file.suggestedFilename()).toContain('definitions-flow-e2e-');
+
+  const definitions = await page.request.get('/api/topology/definitions', { headers: CSRF });
   expect(definitions.ok()).toBe(true);
   expect(definitions.headers()['content-disposition']).toContain('definitions-flow-e2e-');
   const body = (await definitions.json()) as { queues: { name: string; vhost: string }[]; exchanges: { name: string }[] };
@@ -115,7 +123,7 @@ test('the health panel explains the checks and definitions.json exports the vhos
 });
 
 test('the environment diff compares the active vhost with another one, admins only', async ({ request, browser }) => {
-  const diff = await request.get(`/api/diff?with=env&vhost=${encodeURIComponent('/')}`);
+  const diff = await request.get(`/api/diff?with=env&vhost=${encodeURIComponent('/')}`, { headers: CSRF });
   expect(diff.ok(), await diff.text()).toBe(true);
   const view = (await diff.json()) as { left: { vhost: string }; right: { vhost: string }; diff: { queues: { missing: string[] } } };
   expect(view.left.vhost).toBe(E2E.vhost);
@@ -123,11 +131,13 @@ test('the environment diff compares the active vhost with another one, admins on
   expect(view.diff.queues.missing).toContain('payments-1');
 
   // A mesma conexão e o mesmo vhost não são comparados.
-  expect((await request.get(`/api/diff?with=env&vhost=${encodeURIComponent(E2E.vhost)}`)).status()).toBe(400);
+  expect((await request.get(`/api/diff?with=env&vhost=${encodeURIComponent(E2E.vhost)}`, { headers: CSRF })).status()).toBe(400);
 
   const viewer = await browser.newContext({ httpCredentials: E2E.viewer });
   for (const path of ['/api/diff?with=env', '/api/diagnostics', '/api/topology/definitions']) {
-    expect((await viewer.request.get(path)).status(), path).toBe(403);
+    expect((await viewer.request.get(path, { headers: CSRF })).status(), path).toBe(403);
+    // Sem o header anti-CSRF (ex.: link ou <img> de outro site), nem o admin dispara essas leituras.
+    expect((await request.get(path)).status(), path).toBe(403);
   }
   await viewer.close();
 });

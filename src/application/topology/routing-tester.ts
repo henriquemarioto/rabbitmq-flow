@@ -23,7 +23,9 @@ export class RoutingTester {
       this.admin.listQueues(),
       this.admin.listBindings(),
     ]);
-    const result = simulateRouting({ exchanges, queues, bindings }, input);
+    // Visibilidade também entra na simulação: filas ocultas não concorrem a quase-acerto nem
+    // respondem pela default exchange (senão adivinhar um nome oculto revelaria que ele existe).
+    const result = simulateRouting({ exchanges, queues, bindings }, input, { isVisible: shown });
     const visibleQueues = result.queues.filter(shown);
     return {
       queues: visibleQueues,

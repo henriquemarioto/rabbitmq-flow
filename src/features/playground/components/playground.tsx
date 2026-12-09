@@ -17,7 +17,7 @@ import { useEntityCommands } from '../commands/use-entity-commands';
 import { useMessageCommands } from '../commands/use-message-commands';
 import { useRemovalCommands } from '../commands/use-removal-commands';
 import { useScenarioCommands } from '../commands/use-scenario-commands';
-import { useImportCommand } from '../commands/use-transfer-commands';
+import { useDefinitionsDownload, useImportCommand } from '../commands/use-transfer-commands';
 import { playgroundApi } from '../api/playground-api';
 import { useAlertNotifications } from '../hooks/use-alert-notifications';
 import { useCommandRunner } from '../hooks/use-command-runner';
@@ -184,6 +184,7 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
   // Saúde, diff e definitions.json são só para administradores (o servidor também recusa leitores).
   // Sem topologia carregada ainda não se sabe o papel: nada de liberar ações de administrador.
   const isAdmin = topology?.session.role === 'admin';
+  const downloadDefinitions = useDefinitionsDownload();
   const tools = useMemo<PlaygroundTools>(
     () => ({
       openRoutingTester: showRouting,
@@ -203,10 +204,10 @@ function Workspace({ onConnectionChanged, consumeAnnouncement }: WorkspaceProps)
         label: t('topbar.exportDefinitions'),
         hint: adminHint(t('topbar.exportDefinitionsHint')),
         disabled: !isAdmin,
-        href: playgroundApi.definitionsUrl(),
+        onSelect: () => void downloadDefinitions(),
       },
     ];
-  }, [t, showRouting, isAdmin]);
+  }, [t, showRouting, isAdmin, downloadDefinitions]);
   // ------------------------------------------------------------------ notificações e paleta
   const notifications = useAlertNotifications(alerts, topology !== null, topology?.settings.connection.name ?? '');
   const { status: notifyStatus, enable: enableNotify, disable: disableNotify } = notifications;

@@ -19,6 +19,14 @@ export interface AuditEntry {
   connection?: string;
   /** Vhost da conexão ativa. */
   vhost?: string;
+  /** Outra conexão envolvida, quando não é a ativa (ex.: o lado direito do diff de ambientes). */
+  target?: AuditTarget;
+}
+
+/** Conexão (e vhost, se escolhido) acessada além da ativa. */
+export interface AuditTarget {
+  connection: string;
+  vhost?: string;
 }
 
 export interface AuditLog {

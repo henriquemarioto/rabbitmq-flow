@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { levenshtein } from '../shared/strings';
+import { levenshteinWithin, type EditMeter } from '../shared/strings';
 import type { Binding } from './binding';
 import type { Exchange, ExchangeType } from './exchange';
-import { simulateRouting, topicMatches, type RoutingModel } from './routing';
+import { NEAR_MISS_CANDIDATE_LIMIT, NEAR_MISS_KEY_LIMIT, simulateRouting, topicMatches, type RoutingModel } from './routing';
 
 const exchange = (name: string, type: ExchangeType, extra: Partial<Exchange> = {}): Exchange => ({
   name,
@@ -201,15 +201,45 @@ describe('exchange para exchange e alternate exchange', () => {
 });
 
 describe('quase-acertos', () => {
-  it('ordena binding keys pela distância de edição', () => {
+  it('ordena binding keys pela distância de edição e descarta as distantes', () => {
     const m = model(
       [exchange('d', 'direct')],
       ['a', 'b', 'c'],
       [bind('d', 'a', 'order.created'), bind('d', 'b', 'order.create'), bind('d', 'c', 'payment')],
     );
     const result = route(m, 'd', 'order.creat');
-    expect(result.nearMisses.map((n) => n.bindingKey)).toEqual(['order.create', 'order.created', 'payment']);
+    expect(result.nearMisses.map((n) => n.bindingKey)).toEqual(['order.create', 'order.created']);
     expect(result.nearMisses[0]?.distance).toBe(1);
+  });
+
+  it('custo limitado com milhares de filas de nome longo (default exchange)', () => {
+    const queues = Array.from({ length: 20_000 }, (_, i) => `${'q'.repeat(200)}-${i}`);
+    const meter: EditMeter = { cells: 0 };
+    const key = 'x'.repeat(5000);
+    const result = simulateRouting(model([], queues, []), { exchange: '', routingKey: key, headers: {} }, { meter });
+    expect(result.reason).toBe('noMatch');
+    // Faixa diagonal (2·limiar + 1) × chave cortada × candidatos limitados.
+    const threshold = Math.floor(NEAR_MISS_KEY_LIMIT / 3);
+    expect(meter.cells).toBeLessThanOrEqual(NEAR_MISS_CANDIDATE_LIMIT * NEAR_MISS_KEY_LIMIT * (2 * threshold + 1));
+  });
+
+  it('custo limitado com milhares de bindings (direct)', () => {
+    const bindings = Array.from({ length: 20_000 }, (_, i) => bind('d', 'q', `${'k'.repeat(300)}.${i}`));
+    const meter: EditMeter = { cells: 0 };
+    simulateRouting(model([exchange('d', 'direct')], ['q'], bindings), { exchange: 'd', routingKey: 'k'.repeat(300), headers: {} }, { meter });
+    const threshold = Math.floor(NEAR_MISS_KEY_LIMIT / 3);
+    expect(meter.cells).toBeLessThanOrEqual(NEAR_MISS_CANDIDATE_LIMIT * NEAR_MISS_KEY_LIMIT * (2 * threshold + 1));
+  });
+
+  it('nomes fora de isVisible não concorrem nem respondem pela default exchange', () => {
+    const m = model([exchange('d', 'direct')], ['app.orders', 'secret.orders'], [bind('d', 'secret.orders', 'orders.x'), bind('d', 'app.orders', 'zzz')]);
+    const isVisible = (name: string) => name.startsWith('app.');
+    const hidden = simulateRouting(m, { exchange: '', routingKey: 'secret.orders', headers: {} }, { isVisible });
+    const missing = simulateRouting(m, { exchange: '', routingKey: 'secret.ordars', headers: {} }, { isVisible });
+    expect(hidden).toEqual({ ...missing });
+    expect(hidden.queues).toEqual([]);
+    const direct = simulateRouting(m, { exchange: 'd', routingKey: 'orders.y', headers: {} }, { isVisible });
+    expect(direct.nearMisses).toEqual([]);
   });
 
   it('no máximo 5', () => {
@@ -218,13 +248,35 @@ describe('quase-acertos', () => {
   });
 });
 
-describe('levenshtein', () => {
+describe('levenshteinWithin', () => {
   it.each([
     ['', '', 0],
     ['abc', '', 3],
     ['kitten', 'sitting', 3],
     ['flaw', 'lawn', 2],
   ])('%s → %s = %i', (a, b, d) => {
-    expect(levenshtein(a, b)).toBe(d);
+    expect(levenshteinWithin(a, b, 10)).toBe(d);
+  });
+
+  it('acima do limite devolve limite + 1', () => {
+    expect(levenshteinWithin('kitten', 'sitting', 2)).toBe(3);
+    expect(levenshteinWithin('a', 'abcdefgh', 3)).toBe(4);
+    expect(levenshteinWithin('abcdef', 'uvwxyz', 2)).toBe(3);
+  });
+});
+
+describe('tipos de exchange de plugin', () => {
+  it('exchange de plugin: unsupportedType com o tipo original', () => {
+    const m = model([exchange('delayed', 'direct', { brokerType: 'x-delayed-message' })], ['q'], [bind('delayed', 'q', 'k')]);
+    expect(route(m, 'delayed', 'k')).toMatchObject({ queues: [], reason: 'unsupportedType', unsupportedType: 'x-delayed-message' });
+  });
+
+  it('exchange de plugin no meio do caminho não é seguida', () => {
+    const m = model(
+      [exchange('in', 'fanout'), exchange('hash', 'direct', { brokerType: 'x-consistent-hash' })],
+      ['q'],
+      [bind('in', 'hash', '', {}, 'exchange'), bind('hash', 'q', 'k')],
+    );
+    expect(route(m, 'in', 'k')).toMatchObject({ queues: [], reason: 'unsupportedType', unsupportedType: 'x-consistent-hash' });
   });
 });

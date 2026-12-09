@@ -31,12 +31,14 @@ vi.mock('../container', () => ({ getContainer: () => container }));
 const { appRoute, route } = await import('./route-handler');
 
 const VIEWING = { 'X-Connection-Id': 'c1', 'X-Connection-Vhost': 'orders', 'X-Connection-Session': 'e1' };
+/** Header anti-CSRF que a interface manda em toda requisição. */
+const CSRF = { 'X-Requested-With': 'rabbitmq-flow' };
 
 /** Por padrão a requisição diz estar vendo a conexão ativa (`c1`, vhost `orders`, sessão `e1`), como a interface faz. */
-const request = (method: string, path: string, role?: string, connection: Record<string, string> = VIEWING) =>
+const request = (method: string, path: string, role?: string, connection: Record<string, string> = VIEWING, extra: Record<string, string> = CSRF) =>
   new Request(`http://localhost${path}`, {
     method,
-    headers: { ...(role ? { [SESSION_USER_HEADER]: role === 'admin' ? 'alice' : 'bob', [SESSION_ROLE_HEADER]: role } : {}), ...connection },
+    headers: { ...(role ? { [SESSION_USER_HEADER]: role === 'admin' ? 'alice' : 'bob', [SESSION_ROLE_HEADER]: role } : {}), ...connection, ...extra },
   });
 
 beforeEach(() => {
@@ -160,6 +162,35 @@ describe('route()', () => {
     // Sem `audit`, leituras admin-only não vão para a auditoria.
     expect((await route(handler, { adminOnly: true })(request('GET', '/api/diagnostics', 'admin'))).status).toBe(200);
     expect(audit).toHaveLength(2);
+  });
+
+  it('GETs admin-only, auditados ou que alteram algo exigem o header anti-CSRF (link de outro site não dispara)', async () => {
+    const handler = vi.fn(() => ({ ok: true }));
+    for (const options of [{ adminOnly: true }, { audit: true }, { writes: true }]) {
+      const response = await route(handler, options)(request('GET', '/api/diff?with=prod', 'admin', VIEWING, {}));
+      expect(response.status).toBe(403);
+      expect((await response.json()).error).toMatch(/X-Requested-With|x-requested-with/i);
+    }
+    expect(handler).not.toHaveBeenCalled();
+    // A tentativa auditada fica registrada como negada.
+    expect(audit.map((e) => [e.path, e.outcome])).toEqual([
+      ['/api/diff', 'denied'],
+      ['/api/diff', 'denied'],
+    ]);
+    // Leituras comuns continuam funcionando sem o header (ex.: links de exportação).
+    expect((await route(handler)(request('GET', '/api/topology', 'admin', VIEWING, {}))).status).toBe(200);
+  });
+
+  it('o handler registra na auditoria a outra conexão acessada (diff)', async () => {
+    const diff = route(
+      ({ auditTarget }) => {
+        auditTarget({ connection: 'prod', vhost: 'orders' });
+        throw AppError.upstream(raw('down'));
+      },
+      { adminOnly: true, audit: true },
+    );
+    expect((await diff(request('GET', '/api/diff?with=prod&vhost=orders', 'admin'))).status).toBe(502);
+    expect(audit).toEqual([expect.objectContaining({ connection: 'c1', vhost: 'orders', target: { connection: 'prod', vhost: 'orders' }, outcome: 'error' })]);
   });
 
   it('erros sem código próprio não trazem code', async () => {

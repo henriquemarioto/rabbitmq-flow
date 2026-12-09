@@ -1,7 +1,7 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { ZodError, type ZodType, z } from 'zod';
-import type { AuditOutcome } from '@/application/ports';
+import type { AuditOutcome, AuditTarget } from '@/application/ports';
 import type { Session } from '@/domain/access';
 import { AppError, isAppError, type ErrorCode } from '@/domain/shared/errors';
 import { format, isMessageKey, LOCALE_COOKIE, msg, resolveLocale, translate, type Locale } from '@/i18n';
@@ -10,7 +10,7 @@ import { redactCredentials } from '@/domain/connections';
 import { CONNECTION_ID_HEADER, CONNECTION_SESSION_HEADER, CONNECTION_VHOST_HEADER } from '@/shared/api/headers';
 import type { ApiErrorBody } from '@/shared/contracts';
 import { getContainer, type Container } from '../container';
-import { readSession } from './request-guard';
+import { CSRF_HEADER, CSRF_VALUE, readSession } from './request-guard';
 
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
   VALIDATION: 400,
@@ -28,6 +28,8 @@ interface BaseContext<P> {
   app: Container;
   /** Quem fez a requisição (definido pelo proxy). */
   session: Session;
+  /** Registra na auditoria outra conexão acessada pela requisição (ex.: o lado direito do diff). */
+  auditTarget(target: AuditTarget): void;
 }
 
 /** Contexto das rotas do broker: sempre há uma conexão ativa. */
@@ -109,6 +111,7 @@ function handle<P>(options: RouteOptions, run: (ctx: AppHandlerContext<P>, write
     let app: Container | null = null;
     let session: Session | null = null;
     let conn: ConnectionSession | null = null;
+    let target: AuditTarget | null = null;
     let response: Response;
     try {
       app = getContainer();
@@ -117,10 +120,17 @@ function handle<P>(options: RouteOptions, run: (ctx: AppHandlerContext<P>, write
       await app.ready.catch(() => undefined);
       conn = app.active.current();
       void conn?.lifecycle.start();
+      // O proxy só exige o header anti-CSRF em métodos não seguros. GETs que alteram algo, são só de
+      // administrador ou ficam na auditoria também o exigem: um link ou <img> de outro site não pode
+      // dispará-los com as credenciais Basic guardadas pelo navegador.
+      if ((options.writes || options.adminOnly || options.audit) && request.headers.get(CSRF_HEADER) !== CSRF_VALUE) {
+        throw AppError.forbidden(msg('auth.csrf', { header: CSRF_HEADER, value: CSRF_VALUE }));
+      }
       if (writes && session.role === 'viewer') throw AppError.forbidden(msg('access.viewer'));
       if (options.adminOnly && session.role === 'viewer') throw AppError.forbidden(msg('access.adminOnly'));
       const params = (segment ? await segment.params : {}) as P;
-      const result = await run({ request, params, app, session, conn }, writes);
+      const auditTarget = (value: AuditTarget) => void (target = value);
+      const result = await run({ request, params, app, session, conn, auditTarget }, writes);
       // Handlers que precisam de status próprio (ex.: readiness 503) devolvem a Response pronta.
       response = result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
     } catch (error) {
@@ -137,6 +147,7 @@ function handle<P>(options: RouteOptions, run: (ctx: AppHandlerContext<P>, write
         status: response.status,
         // Em qual broker a ação aconteceu (a conexão ativa no início da requisição).
         ...(conn ? { connection: conn.id, vhost: conn.vhost } : {}),
+        ...(target ? { target } : {}),
       });
     }
     return response;
