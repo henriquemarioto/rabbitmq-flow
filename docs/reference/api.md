@@ -24,7 +24,7 @@ implemented as Next.js Route Handlers in `src/app/api/**/route.ts`, validate inp
 | Topic | Rule |
 | --- | --- |
 | Authentication | HTTP Basic when `AUTH_USERNAME`/`AUTH_PASSWORD` are set; every endpoint except `/api/health` and `/api/ready`. 401 with `WWW-Authenticate` otherwise. |
-| CSRF | Every non-`GET`/`HEAD`/`OPTIONS` request, and every admin-only or audited `GET` (definitions, diagnostics, diff), must send `X-Requested-With: rabbitmq-flow`, otherwise 403. |
+| CSRF | Every non-`GET`/`HEAD`/`OPTIONS` request, and every admin-only, audited or write-declared `GET` (definitions, diagnostics, diff, message peek), must send `X-Requested-With: rabbitmq-flow`, otherwise 403. |
 | Profiles | **viewer** gets 403 on every write and on admin-only reads (health, definitions, diff). **admin** is subject to the protections. |
 | Active connection | Broker endpoints (everything except *Probes*, *Connections* and *Events*) work on the active connection's vhost; without one they answer 409 with `code: "NO_CONNECTION"`. |
 | Connection binding | Broker **writes** must send `X-Connection-Id`, `X-Connection-Vhost` (URL-encoded with `encodeURIComponent`) and `X-Connection-Session` (the epoch in `Topology.settings.connection.epoch` or in the activation response). Missing or different values → 409 with `code: "CONNECTION_CHANGED"`. The UI's `http-client.ts` adds them automatically after the first topology. |
