@@ -1,0 +1,137 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.count select {
+  width: auto;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.search {
+  flex: 1;
+  min-width: 220px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.error {
+  margin: 0;
+  color: #c4161c;
+  font-weight: 700;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: var(--border-thin);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.payload {
+  max-height: 240px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: var(--border-thin);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--yellow);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.warning {
+  margin: 0;
+  padding: 4px 8px;
+  border: var(--border-thin);
+  border-radius: var(--radius-sm);
+  background: var(--yellow);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.details summary {
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kv {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.kv div {
+  display: grid;
+  grid-template-columns: minmax(120px, 30%) 1fr;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1.5px dashed var(--subtle);
+}
+
+.kv dt {
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.kv dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}

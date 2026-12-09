@@ -24,6 +24,10 @@
   animation: pop 140ms ease-out;
 }
 
+.large {
+  width: min(720px, 100%);
+}
+
 @keyframes pop {
   from {
     transform: translate(6px, 6px);

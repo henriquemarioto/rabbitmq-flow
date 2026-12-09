@@ -1,5 +1,5 @@
-import { Playground } from '@/features/playground';
+import { ConnectionsHome } from '@/features/connections';
 
 export default function HomePage() {
-  return <Playground />;
+  return <ConnectionsHome />;
 }

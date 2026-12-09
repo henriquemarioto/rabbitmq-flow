@@ -1,6 +1,6 @@
 ---
 title: Data flows
-description: Sequence diagrams of the main runtime flows - request pipeline, boot, publishing, consuming, moving messages, topology read and import.
+description: Sequence diagrams of the main runtime flows - request pipeline, boot and connection activation, publishing, consuming, moving messages, topology read, import and environment diff.
 audience: contributors
 sources:
   - src/proxy.ts
@@ -10,7 +10,9 @@ sources:
   - src/application/broker/message-mover.ts
   - src/application/topology
   - src/infrastructure/rabbitmq/amqp-message-bus.ts
-last_reviewed: 2026-12-07
+  - src/application/connections
+  - src/server/session-factory.ts
+last_reviewed: 2026-12-08
 ---
 
 # Data flows
@@ -28,6 +30,7 @@ sequenceDiagram
   participant B as Browser
   participant P as proxy.ts
   participant R as route() wrapper
+  participant C as ActiveConnectionManager
   participant S as Service (application)
   participant G as AccessGuard
   participant A as AuditLog
@@ -37,9 +40,16 @@ sequenceDiagram
     P-->>B: 401 (WWW-Authenticate) or 403, translated error
   end
   P->>R: forward with x-flow-user / x-flow-role (client copies removed)
-  R->>R: readSession(), lifecycle.start()
+  R->>R: readSession(), await app.ready
+  R->>C: current() → connection session (conn)
+  alt no session
+    R-->>B: 409 NO_CONNECTION
+  end
+  R->>R: conn.lifecycle.start()
+  R->>R: viewer on write or adminOnly → 403
   alt write (non-safe method or writes: true)
-    R->>R: viewer → 403; READ_ONLY → 403 (unless allowInReadOnly)
+    R->>R: X-Connection-Id/Vhost/Session ≠ conn → 409 CONNECTION_CHANGED
+    R->>R: conn read-only → 403 (unless allowInReadOnly)
   end
   R->>R: zod parse body/query (ZodError → 400)
   R->>S: call use case
@@ -48,30 +58,57 @@ sequenceDiagram
   S-->>R: result or AppError
   R->>R: map AppError → 400/403/404/409/502, other → 500 (generic)
   opt write
-    R->>A: record {ts,user,role,method,path,outcome,status}
+    R->>A: record {ts,user,role,method,path,outcome,status,connection,vhost}
   end
   R-->>B: JSON
 ```
 
-## 2. Boot and reconnection
+`appRoute()` (connections, health, ready, events) follows the same path without the session checks: it works with
+no active connection and ignores connection read-only.
+
+## 2. Boot and connection activation
 
 ```mermaid
 sequenceDiagram
   participant N as Next.js
   participant I as instrumentation.ts
   participant C as container
+  participant AM as ActiveConnectionManager
+  participant CS as ConnectionService (resolver)
+  participant F as SessionFactory
+  participant AS as app-state.json
+  N->>I: register() (nodejs runtime)
+  I->>C: getContainer() → loadConfig() (ConfigError → exit 1)
+  C->>C: migrate legacy state.json → state/env/<vhostKey>.json
+  C->>AM: restore() (Container.ready)
+  AM->>AS: active? (else env connection on first boot)
+  Note over AM: activate(id, vhost?) — serialized with every other operation
+  AM->>CS: resolve(id, vhost) → profile, secret, vhost, effective access
+  alt unknown id / locked vault
+    CS-->>AM: AppError (current session kept)
+  end
+  AM->>AM: dispose current session (stop lifecycle, suspend simulation, close state file, close AMQP)
+  AM->>F: create(target) → new ConnectionSession (new epoch)
+  AM-->>AM: session.start() in the background
+  AM->>AS: setActive({id, vhost}), touch(id)
+```
+
+`POST /api/connections/{id}/activate` and the vhost picker call the same `activate()`; editing the active connection
+calls `reloadIfActive()`, which re-activates it with a new epoch.
+
+## 3. Session start and reconnection
+
+```mermaid
+sequenceDiagram
   participant L as ApplicationLifecycle
   participant M as AmqpMessageBus
   participant CS as ConsumerService
   participant PS as ProducerService
-  N->>I: register() (nodejs runtime)
-  I->>C: getContainer() → loadConfig() (ConfigError → exit 1)
-  I->>L: start()
   L->>M: connect(listener)
-  loop until connected (every 2 s)
-    M->>M: amqp.connect(url, connection_name)
+  loop until connected or closed (every 2 s)
+    M->>M: amqp.connect(url, connection_name, TLS options)
   end
-  alt READ_ONLY
+  alt read-only (global or connection)
     L->>L: log "simulation not resumed"
   else
     L->>CS: resume() (consumers with running = true)
@@ -87,7 +124,7 @@ sequenceDiagram
   end
 ```
 
-## 3. Publishing (producer tick or manual publish)
+## 4. Publishing (producer tick or manual publish)
 
 ```mermaid
 sequenceDiagram
@@ -112,7 +149,7 @@ sequenceDiagram
   end
 ```
 
-## 4. Consuming (simulated consumer)
+## 5. Consuming (simulated consumer)
 
 ```mermaid
 sequenceDiagram
@@ -142,7 +179,7 @@ sequenceDiagram
   end
 ```
 
-## 5. Moving messages (DLQ reprocessing)
+## 6. Moving messages (DLQ reprocessing)
 
 ```mermaid
 sequenceDiagram
@@ -176,7 +213,7 @@ sequenceDiagram
 
 Kept messages are returned only at the end so the loop does not read them again.
 
-## 6. Reading the topology
+## 7. Reading the topology
 
 ```mermaid
 sequenceDiagram
@@ -193,10 +230,11 @@ sequenceDiagram
   GT->>M: inspectQueues(visible managed queues) (checkQueue)
   GT->>GT: merge live ready/consumers + local in-flight
   GT->>GT: filter producers/consumers/client apps to the shown resources
-  GT-->>UI: Topology + layout + settings + session
+  GT->>GT: QueueHistory.record(shown queues) (≥ 10 s per queue)
+  GT-->>UI: Topology + layout + settings (connection, epoch) + session
 ```
 
-## 7. Importing a topology
+## 8. Importing a topology
 
 ```mermaid
 sequenceDiagram
@@ -217,6 +255,33 @@ sequenceDiagram
     TT-->>API: counts per kind
   end
 ```
+
+## 9. Environment diff
+
+```mermaid
+sequenceDiagram
+  participant API as GET /api/diff?with=id&vhost=
+  participant D as TopologyDiffService
+  participant CS as ConnectionService (resolver)
+  participant RF as DefinitionsReaderFactory
+  participant L as Active session (DefinitionsExport)
+  participant O as Other broker (Management API)
+  API->>API: route(): admin only, audited
+  API->>D: compare(conn, {with, vhost})
+  D->>CS: resolve(with, vhost) (decrypts the saved credentials)
+  D->>D: same connection and vhost → 400
+  D->>RF: create(target) (Management only, no cache, no AMQP)
+  par
+    D->>L: read() → definitions (visible resources)
+    D->>O: overview, exchanges, queues, bindings, policies
+  end
+  D->>D: diffDefinitions(left, right)
+  D-->>API: TopologyDiffView
+```
+
+The routing tester, health panel and definitions export follow the same read-only shape on the active session:
+Management API listings → `visibleResources()` → a pure domain function (`simulateRouting`, `evaluateHealth`,
+`toDefinitions`).
 
 ## Related documents
 

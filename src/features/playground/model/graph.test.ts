@@ -30,7 +30,7 @@ const queue = (name: string, extra: Partial<Topology['queues'][number]> = {}): T
 });
 
 const topology: Topology = {
-  exchanges: [{ name: 'pag.dlx', type: 'fanout', durable: true, autoDelete: false, internal: false, alternateExchange: null, rateIn: 0, rateOut: 0 }],
+  exchanges: [{ name: 'pag.dlx', type: 'fanout', durable: true, autoDelete: false, internal: false, alternateExchange: null, arguments: {}, rateIn: 0, rateOut: 0 }],
   queues: [queue('pag', { deadLetterExchange: 'pag.dlx' }), queue('pag.dlq')],
   bindings: [{ source: 'pag.dlx', destination: 'pag.dlq', destinationType: 'queue', routingKey: '', arguments: {}, propertiesKey: '~' }],
   producers: [],

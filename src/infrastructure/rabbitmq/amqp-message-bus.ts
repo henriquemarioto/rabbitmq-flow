@@ -11,15 +11,46 @@ import type {
   SubscriptionHandlers,
 } from '@/application/ports';
 import { MOVED_FROM_HEADER, readDeaths, type MoveResult, type OutgoingMessage } from '@/domain/broker';
+import { redactCredentials } from '@/domain/connections';
 import { previewPayload } from '@/domain/events/app-event';
+import { AppError } from '@/domain/shared/errors';
+import { msg } from '@/i18n';
 
 const RETRY_DELAY_MS = 2000;
 const RECONNECT_DELAY_MS = 2000;
 /** Header que identifica o producer de origem (usado no log de mensagens devolvidas). */
 export const SOURCE_HEADER = 'x-demo-producer';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Espera `ms`, ou menos se o sinal for abortado (o barramento foi fechado). */
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    }
+    signal.addEventListener('abort', done, { once: true });
+  });
+const closedError = () => AppError.precondition(msg('connection.closed'));
 const noopListener: MessageBusListener = { onConnectionLost() {}, onReconnected() {}, onReturned() {} };
+
+/** Opções de socket repassadas ao amqplib (TLS e tempo limite da conexão). */
+export interface AmqpSocketOptions {
+  ca?: string[];
+  rejectUnauthorized?: boolean;
+  servername?: string;
+  timeout?: number;
+}
+
+export interface AmqpMessageBusOptions {
+  url: string;
+  /** URL sem senha: a única forma da URL que vai para os logs. */
+  redactedUrl: string;
+  connectionName: string;
+  socketOptions?: AmqpSocketOptions;
+}
 
 /** Implementação do `MessageBus` sobre amqplib, com reconexão automática. */
 export class AmqpMessageBus implements MessageBus {
@@ -28,9 +59,12 @@ export class AmqpMessageBus implements MessageBus {
   private listener: MessageBusListener = noopListener;
   private publishChannel: Promise<ConfirmChannel> | null = null;
   private inspectChannel: Promise<Channel> | null = null;
+  private reconnectTimer: NodeJS.Timeout | null = null;
   private closing = false;
+  /** Abortado em `close()`: interrompe a espera entre tentativas e uma tentativa em andamento. */
+  private readonly closed = new AbortController();
 
-  constructor(private readonly options: { url: string; redactedUrl: string; connectionName: string }) {}
+  constructor(private readonly options: AmqpMessageBusOptions) {}
 
   isConnected(): boolean {
     return this.connection !== null;
@@ -168,24 +202,63 @@ export class AmqpMessageBus implements MessageBus {
 
   private async connectWithRetry(): Promise<ChannelModel> {
     for (let attempt = 0; ; attempt++) {
+      // Fechado (troca de conexão ou desligamento): para de tentar em vez de reconectar para sempre.
+      if (this.closing) throw closedError();
       try {
-        const connection = await amqp.connect(this.options.url, { clientProperties: { connection_name: this.options.connectionName } });
-        connection.on('error', (error: Error) => console.error('AMQP connection error', error.message));
+        const connection = await this.connectOnce();
+        connection.on('error', (error: Error) => console.error('AMQP connection error', redactCredentials(error.message)));
         connection.on('close', () => this.handleConnectionClosed());
         this.connection = connection;
         console.info(`AMQP connected to ${this.options.redactedUrl}`);
         return connection;
       } catch (error) {
-        if (attempt % 5 === 0) console.info(`Waiting for RabbitMQ at ${this.options.redactedUrl} (${(error as Error).message})...`);
-        await sleep(RETRY_DELAY_MS);
+        if (this.closing) throw closedError();
+        if (attempt % 5 === 0) console.info(`Waiting for RabbitMQ at ${this.options.redactedUrl} (${redactCredentials((error as Error).message)})...`);
+        await sleep(RETRY_DELAY_MS, this.closed.signal);
       }
     }
   }
 
-  /** Fecha a conexão sem reconectar (desligamento do processo). */
+  /** Uma tentativa de conexão, abandonada se o barramento for fechado no meio dela. */
+  private async connectOnce(): Promise<ChannelModel> {
+    const attempt = amqp.connect(this.options.url, { clientProperties: { connection_name: this.options.connectionName }, ...this.options.socketOptions });
+    let onAbort: () => void = () => undefined;
+    const aborted = new Promise<never>((_, reject) => {
+      onAbort = () => reject(closedError());
+      this.closed.signal.addEventListener('abort', onAbort, { once: true });
+    });
+    aborted.catch(() => undefined);
+    try {
+      const connection = await Promise.race([attempt, aborted]);
+      if (this.closing) {
+        await connection.close().catch(() => undefined);
+        throw closedError();
+      }
+      return connection;
+    } catch (error) {
+      // A tentativa pode terminar depois do fechamento: a conexão aberta tarde é fechada em seguida.
+      if (this.closing) void attempt.then((late) => late.close()).catch(() => undefined);
+      throw error;
+    } finally {
+      this.closed.signal.removeEventListener('abort', onAbort);
+    }
+  }
+
+  /**
+   * Fecha a conexão sem reconectar (troca de conexão ou desligamento do processo).
+   * Cancela a reconexão agendada e faz a conexão pendente falhar logo, em vez de ficar tentando.
+   */
   async close(): Promise<void> {
     this.closing = true;
-    await this.connection?.close().catch(() => undefined);
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.closed.abort();
+    const pending = this.connecting;
+    const connection = this.connection;
+    this.connection = null;
+    this.publishChannel = null;
+    this.inspectChannel = null;
+    await Promise.all([pending?.catch(() => undefined), connection?.close().catch(() => undefined)]);
   }
 
   private handleConnectionClosed(): void {
@@ -194,8 +267,11 @@ export class AmqpMessageBus implements MessageBus {
     this.publishChannel = null;
     this.inspectChannel = null;
     this.listener.onConnectionLost();
-    setTimeout(() => {
-      void this.ensureConnection().then(() => this.listener.onReconnected());
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.ensureConnection()
+        .then(() => this.listener.onReconnected())
+        .catch(() => undefined);
     }, RECONNECT_DELAY_MS);
   }
 

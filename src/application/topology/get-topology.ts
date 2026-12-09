@@ -5,6 +5,7 @@ import type { BrokerAdmin, LiveQueueStats, MessageBus } from '../ports';
 import type { LayoutService } from '../layout/layout-service';
 import type { ConsumerService, InflightTracker } from '../simulation/consumer-service';
 import type { ProducerService } from '../simulation/producer-service';
+import type { QueueHistory } from './queue-history';
 
 export interface GetTopologyDeps {
   admin: BrokerAdmin;
@@ -19,6 +20,8 @@ export interface GetTopologyDeps {
   view: { visible: readonly string[]; maxResources: number };
   /** Nome da conexão AMQP deste app (excluída da lista de aplicações). */
   connectionName: string;
+  /** Histórico das filas: amostrado a cada leitura da topologia (só as filas exibidas). */
+  history?: QueueHistory;
 }
 
 /** Limite de aplicações no canvas (as que consomem mais filas primeiro). */
@@ -85,10 +88,13 @@ export class GetTopology {
       .filter((p) => !filtered || !p.target || (p.target.type === 'queue' ? shownQueues : shownExchanges).has(p.target.name));
     const consumers = this.deps.consumers.list().filter((c) => !filtered || !c.queue || shownQueues.has(c.queue));
     const clients = visibleClients(buildClientApps(activity, this.deps.connectionName), shownQueues, filtered);
+    const shown = view.queues.map((q) => withLiveCounts(q, live[q.name], inflight[q.name]));
+    // A exportação (sem limite) não amostra: só o polling do canvas alimenta o histórico.
+    if (!options.unlimited) this.deps.history?.record(shown);
 
     return {
       exchanges: view.exchanges,
-      queues: view.queues.map((q) => withLiveCounts(q, live[q.name], inflight[q.name])),
+      queues: shown,
       bindings: view.bindings,
       producers,
       consumers,

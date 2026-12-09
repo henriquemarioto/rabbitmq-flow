@@ -49,6 +49,18 @@ describe('ProducerService', () => {
     expect(repository.find(p.id)?.autoStart).toBe(false);
   });
 
+  it('suspendAll para os tickers mas mantém autoStart; resume retoma', () => {
+    const p = service.create({ name: 'p', target: { type: 'queue', name: 'q' } });
+    service.start(p.id);
+    service.suspendAll();
+    expect(scheduler.pending).toBe(0);
+    expect(service.list()[0]?.running).toBe(false);
+    expect(repository.find(p.id)?.autoStart).toBe(true);
+    service.resume();
+    expect(service.list()[0]?.running).toBe(true);
+    expect(scheduler.pending).toBe(1);
+  });
+
   it('não inicia sem destino', () => {
     const p = service.create({ name: 'p' });
     expect(() => service.start(p.id)).toThrow(/Connect/);

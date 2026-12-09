@@ -4,7 +4,7 @@ import type { ProducerView, Topology } from '@/shared/contracts';
 import { topologyDefaults } from '@/test/fakes';
 import { classifyQueues } from './queue-roles';
 
-const exchange = (name: string): Exchange => ({ name, type: 'direct', durable: true, autoDelete: false, internal: false, alternateExchange: null, rateIn: 0, rateOut: 0 });
+const exchange = (name: string): Exchange => ({ name, type: 'direct', durable: true, autoDelete: false, internal: false, alternateExchange: null, arguments: {}, rateIn: 0, rateOut: 0 });
 const queue = (name: string, extra: Partial<Queue> = {}): Queue => ({
   name, type: 'classic', state: 'running', durable: true, autoDelete: false, exclusive: false, arguments: {}, policy: null,
   deadLetterExchange: null, deadLetterRoutingKey: null, messageTtl: null, maxLength: null,

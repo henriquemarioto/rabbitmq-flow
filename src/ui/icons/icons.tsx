@@ -42,3 +42,17 @@ export const LogoIcon = (p: IconProps) => (
     <rect x="18" y="19" width="3" height="3" fill="#ff7a1a" />
   </svg>
 );
+
+export const BellIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 2a1.5 1.5 0 011.5 1.5v.6A6.5 6.5 0 0118.5 10.5V15l2 2.5V19h-17v-1.5l2-2.5v-4.5a6.5 6.5 0 015-6.4v-.6A1.5 1.5 0 0112 2zm-2.5 18h5a2.5 2.5 0 01-5 0z" />
+  </svg>
+);
+
+/** Sino riscado (notificações desligadas). */
+export const BellOffIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 2a1.5 1.5 0 011.5 1.5v.6A6.5 6.5 0 0118.5 10.5V15l2 2.5V19h-17v-1.5l2-2.5v-4.5a6.5 6.5 0 015-6.4v-.6A1.5 1.5 0 0112 2zm-2.5 18h5a2.5 2.5 0 01-5 0z" opacity="0.45" />
+    <path d="M3 3l18 18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+  </svg>
+);

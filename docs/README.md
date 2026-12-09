@@ -3,14 +3,15 @@ title: RabbitMQ Flow documentation
 description: Entry point to the project documentation, organized by topic.
 audience: everyone
 sources: []
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-08
 ---
 
 # RabbitMQ Flow documentation
 
-RabbitMQ Flow is a single Next.js application that visualizes and manages a RabbitMQ vhost: live topology,
-real-time message flow, simulated producers/consumers, ready-made scenarios and protections that make it safe to
-point at a production broker. This folder documents the whole project: what it does, what it must guarantee, how it
+RabbitMQ Flow is a local RabbitMQ management tool with a playground, built as a single Next.js application: saved
+connections in an encrypted vault, a live topology canvas of the active vhost, operational tools (routing tester,
+queue history and diagnosis, message browser, health panel, definitions export, environment diff), simulated
+producers/consumers and ready-made scenarios, and protections that make it safe to point at a production broker. This folder documents the whole project: what it does, what it must guarantee, how it
 is built, how to run it and how to change it.
 
 The top-level [README](../README.md) is the short, user-facing introduction. Everything here goes deeper.
@@ -26,17 +27,17 @@ The top-level [README](../README.md) is the short, user-facing introduction. Eve
 | | [Glossary](product/glossary.md) | RabbitMQ and project terms used across the docs |
 | Architecture | [Overview](architecture/overview.md) | System context, runtime, layers and dependency rule |
 | | [Backend](architecture/backend.md) | Domain, application, infrastructure and server layers in detail |
-| | [Frontend](architecture/frontend.md) | The playground feature: model, commands, hooks, components, UI kit |
-| | [Data flows](architecture/data-flows.md) | Sequence diagrams of the main flows (request pipeline, publish, consume, move, import) |
+| | [Frontend](architecture/frontend.md) | The connections and playground features: model, commands, hooks, components, UI kit |
+| | [Data flows](architecture/data-flows.md) | Sequence diagrams of the main flows (request pipeline, connection activation, publish, consume, move, import, diff) |
 | | [Decisions](architecture/decisions/README.md) | Architecture Decision Records (ADRs) |
 | Technology | [Stack](technology/stack.md) | Languages, frameworks, libraries and tools, with versions and why each is used |
 | Reference | [HTTP API](reference/api.md) | Every endpoint, its input, output, permissions and errors |
 | | [Configuration](reference/configuration.md) | Every environment variable, its default and validation |
-| | [Data model](reference/data-model.md) | Domain entities, the persisted state file and the export format |
+| | [Data model](reference/data-model.md) | Domain entities, the `DATA_DIR` files (vault, app state, state per connection) and the export formats |
 | | [Internationalization](reference/i18n.md) | How text, errors and log events are translated |
-| Security | [Security model](security/security-model.md) | Threat model, authentication, authorization layers, CSRF, audit |
+| Security | [Security model](security/security-model.md) | Threat model, connection secrets, authentication, authorization layers, CSRF, audit |
 | Operations | [Deployment](operations/deployment.md) | Docker, Compose, Kubernetes, production checklist |
-| | [Observability](operations/observability.md) | Health/readiness probes, logs, audit log, event log |
+| | [Observability](operations/observability.md) | Health/readiness probes, health panel, logs, audit log, event log |
 | | [CI/CD](operations/ci-cd.md) | GitHub Actions workflows, release and dependency updates |
 | Development | [Getting started](development/getting-started.md) | Local setup and day-to-day commands |
 | | [Coding conventions](development/conventions.md) | Rules every change must follow |

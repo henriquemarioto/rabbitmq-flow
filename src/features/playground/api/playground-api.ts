@@ -8,14 +8,27 @@ import type {
   CreateQueueInput,
   MoveMessagesInput,
   DeadLetterInput,
+  DiffQueryInput,
   ExchangeInput,
   ProducerCreateInput,
   ProducerPatchInput,
   PublishToExchangeInput,
   PublishToQueueInput,
+  RoutingQueryInput,
 } from '@/shared/api/schemas';
-import type { ConsumerView, EventsPage, PeekedMessage, ProducerView, ScenarioSummary, Topology } from '@/shared/contracts';
-import { request } from './http-client';
+import type {
+  ConsumerView,
+  EventsPage,
+  HealthReport,
+  PeekedMessage,
+  ProducerView,
+  QueueHistoryView,
+  RoutingTestResult,
+  ScenarioSummary,
+  Topology,
+  TopologyDiffView,
+} from '@/shared/contracts';
+import { download, request } from '@/shared/api/http-client';
 
 const seg = encodeURIComponent;
 type Ok = { ok: true };
@@ -28,6 +41,20 @@ export const playgroundApi = {
   exportUrl: (query = '') => `/api/topology/export${query}`,
   importTopology: (snapshot: unknown) => request<ImportResult>('POST', '/topology/import', snapshot),
   saveLayout: (positions: Layout) => request<Ok>('PUT', '/layout', positions),
+  /** `definitions.json` do vhost (só administradores): baixado com `fetch` para levar o header anti-CSRF. */
+  definitions: () => download('/topology/definitions'),
+
+  /** Painel de saúde (só leituras da Management API; só administradores). */
+  health: () => request<HealthReport>('GET', '/diagnostics'),
+  /** Diff de ambientes com outra conexão salva (só administradores). */
+  diff: ({ with: other, vhost }: DiffQueryInput) =>
+    request<TopologyDiffView>('GET', `/diff?${new URLSearchParams({ with: other, ...(vhost ? { vhost } : {}) })}`),
+
+  /** Simula o roteamento (só leitura: nada é publicado). Os headers vão como JSON na query. */
+  routing: {
+    test: ({ exchange = '', routingKey = '', headers = '{}' }: RoutingQueryInput) =>
+      request<RoutingTestResult>('GET', `/routing?${new URLSearchParams({ exchange, routingKey, headers })}`),
+  },
 
   events: {
     after: (id: number) => request<EventsPage>('GET', `/events?after=${id}`),
@@ -53,6 +80,7 @@ export const playgroundApi = {
     purge: (name: string, confirm: string) => request<Ok>('POST', `/queues/${seg(name)}/purge?confirm=${seg(confirm)}`),
     move: (name: string, confirm: string, input: MoveMessagesInput) =>
       request<MoveResult>('POST', `/queues/${seg(name)}/move?confirm=${seg(confirm)}`, input),
+    history: (name: string) => request<QueueHistoryView>('GET', `/queues/${seg(name)}/history`),
     peek: (name: string, count = 10) => request<PeekedMessage[]>('GET', `/queues/${seg(name)}/messages?count=${count}`),
     publish: (name: string, input: PublishToQueueInput) => request<Ok>('POST', `/queues/${seg(name)}/publish`, input),
     setDeadLetter: (name: string, input: DeadLetterInput) => request<Ok>('PUT', `/queues/${seg(name)}/dead-letter`, input),

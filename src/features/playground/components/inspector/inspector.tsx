@@ -25,7 +25,7 @@ function InspectorContent({ selection, topology }: { selection: Selection; topol
     case 'exchange':
       return <ExchangeInspector node={node} bindings={topology.bindings} />;
     case 'queue':
-      return <QueueInspector node={node} />;
+      return <QueueInspector node={node} topology={topology} />;
     case 'consumer':
       return <ConsumerInspector node={node} />;
     case 'client':

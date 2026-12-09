@@ -6,3 +6,5 @@ export * from './form/form';
 export * from './icons/icons';
 export * from './modal/modal';
 export * from './toast/toast';
+export * from './locale-switch/locale-switch';
+export * from './sparkline/sparkline';

@@ -7,7 +7,8 @@ sources:
   - playwright.config.ts
   - src/test
   - e2e
-last_reviewed: 2026-12-07
+  - src/server/http/secrets.test.ts
+last_reviewed: 2026-12-08
 ---
 
 # Testing
@@ -24,7 +25,8 @@ drive the real dashboard against a real RabbitMQ in an isolated vhost. CI runs b
 | Use cases (`src/application`) | Unit tests with test doubles for ports | Cover orchestration and **protections** without a broker |
 | Adapters' logic (`src/infrastructure`) | Unit tests of the pure parts (config parsing, rate tracking, cache, audit) | Network-heavy parts are covered by E2E |
 | HTTP layer (`src/server/http`) | Unit tests of `checkRequest`, `readSession`, `route()` | Auth, CSRF, profiles, read-only, audit |
-| UI model (`src/features/playground/model`) | Unit tests | Graph building, queue roles, alerts, filter |
+| UI model (`src/features/*/model`) | Unit tests | Graph building, queue roles, alerts, filter, connection form, message browser, code generator, palette, alert transitions |
+| Secrets | `src/server/http/secrets.test.ts` | A known password never appears in listings, test results, errors or audit entries |
 | i18n | Unit test comparing dictionaries | Same keys and placeholders in `en` and `pt` |
 | User journeys | Playwright E2E | Real browser + server + broker |
 
@@ -48,6 +50,10 @@ No coverage threshold is enforced; every behavior change and every protection mu
 | `fixedRandom(value)`, `sequentialIds()` | `Randomness`, `IdGenerator` |
 | `testGuard(settings?)` | A real `AccessGuard` wired to in-memory doubles |
 | `topologyDefaults` | Base values for building `Topology` fixtures |
+| `fakeSession()`, `FakeSessionFactory` (`fakes.ts`) | A `ConnectionSession` and `SessionFactory` for manager and route tests |
+| `MemoryVault`, `FakeProbe`, `FakeActive`, `MemoryAppState` (`connection-fakes.ts`) | Vault, connection probe, active manager and app state |
+| `StaticConnectionResolver` | `ConnectionResolver` with fixed connections |
+| `broker-builders.ts` | Builders for `Queue`, `Exchange` and `Binding` fixtures |
 
 Because time, randomness and ids are injected, tests are deterministic: no sleeps, no real timers.
 
@@ -90,10 +96,17 @@ Look at `src/application/broker/protection.test.ts` for complete, idiomatic exam
 
 ## End-to-end tests (Playwright)
 
-- Config: `playwright.config.ts`; specs in `e2e/dashboard.spec.ts`; helpers in `e2e/support`.
-- The global setup **recreates the vhost `flow-e2e`** and deletes it at the end: nothing outside it is touched.
-- Playwright starts `next start` on port **3210** with a clean `.e2e-data` dir, auth enabled (admin + viewer
-  credentials from `e2e/support/env.ts`) and the Management cache disabled.
+- Config: `playwright.config.ts`; specs in `e2e/dashboard.spec.ts` (canvas and Playground),
+  `e2e/connections.spec.ts` (home screen and connection manager) and `e2e/tools.spec.ts` (tools); helpers in
+  `e2e/support`.
+- The global setup **recreates the vhost `flow-e2e`** and creates a temporary RabbitMQ user **`flow-e2e-user`**
+  (tag `monitoring`, full permissions on `flow-e2e`) with a random password per run (`E2E_BROKER_USER_PASSWORD`,
+  generated once and inherited by the workers). The setup **fails if that user already exists** instead of
+  changing its password (remove a leftover from an interrupted run by hand). Teardown deletes the vhost and the
+  user independently: nothing outside them is touched.
+- Playwright starts `next start` on port **3210** with a clean `.e2e-data` dir, `RABBITMQ_URL` pointing to
+  `flow-e2e` (the environment connection, activated on the first boot), auth enabled (admin + viewer credentials
+  from `e2e/support/env.ts`) and the Management cache disabled.
 - One worker, sequential (tests share the broker); 60 s per test, 15 s per expectation; 1 retry and HTML report on
   CI; traces and screenshots kept on failure.
 
@@ -119,11 +132,28 @@ Point to another broker with `E2E_RABBITMQ_URL`, `E2E_RABBITMQ_MGMT_URL`, `E2E_R
 | dead letters can be moved back to their original queue | DLQ move |
 | the interface switches between English and Portuguese | i18n |
 | a topology exported from the dashboard can be imported back | Export/import round trip |
+| the home screen lists the environment connection, which cannot be edited | Home screen, env connection |
+| a pasted URL creates a tested connection whose password never comes back | URL paste, connection test, password never returned, activation |
+| a production connection opens read-only | Environment tag, per-connection read-only |
+| writes for a connection that is no longer active are refused | `CONNECTION_CHANGED` binding |
+| the viewer cannot activate connections | Viewer on connection routes |
+| the routing tester shows where a message would go and highlights the path | Routing tester |
+| the queue inspector shows the diagnosis and the trend | Diagnosis, history |
+| the message browser reads, groups, exports and republishes dead letters | Message browser |
+| the declaration code uses the exact queue arguments | Code generator |
+| the health panel explains the checks and definitions.json exports the vhost | Health panel, definitions export |
+| the environment diff compares the active vhost with another one, admins only | Environment diff |
+| the command palette finds a queue and opens it (Ctrl+K) | Command palette |
 
 ### Writing E2E tests
 
-- Use helpers from `e2e/support/dashboard.ts`: `open`, `node(page, id)`, `dialog`, `selectNode`,
-  `loadScenario(request, key)` (fast setup through the API) and `resetAll(request)`.
+- Use helpers from `e2e/support/dashboard.ts`: `open` (goes to `/canvas`), `expandPlayground` (opens the collapsed
+  Playground section before using producers, consumers or scenarios), `activateEnv(request)` (the state the canvas
+  specs expect), `node(page, id)`, `dialog`, `selectNode`, `loadScenario(request, key)` (fast setup through the
+  API) and `resetAll(request)`.
+- Direct API writes must send `await writeHeaders(request)`: the CSRF header plus `X-Connection-Id`,
+  `X-Connection-Vhost` and `X-Connection-Session` (the epoch read from `/api/topology`), or the server answers 409
+  `CONNECTION_CHANGED`. Specs that switch connections must re-activate the environment connection at the end.
 - Start each test from a clean state (`resetAll`) since scenarios are additive.
 - Select nodes by `data-id` (`queue:tasks-1`), dialogs by role; avoid CSS-module class names.
 - Use `locale: 'en-US'` assumptions (the config sets it) unless testing the language switch.
@@ -132,7 +162,7 @@ Point to another broker with `E2E_RABBITMQ_URL`, `E2E_RABBITMQ_MGMT_URL`, `E2E_R
 
 - [ ] New or changed behavior has a unit test at the lowest layer that can express it.
 - [ ] Any new broker-changing operation has protection tests (read-only, external, protected, confirmation, viewer).
-- [ ] UI journeys that changed are covered or updated in `e2e/dashboard.spec.ts`.
+- [ ] UI journeys that changed are covered or updated in `e2e/*.spec.ts`.
 - [ ] `npm test` passes locally; for UI/broker changes `npm run build && npm run e2e` passes too.
 
 ## Related documents

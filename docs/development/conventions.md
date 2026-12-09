@@ -8,7 +8,8 @@ sources:
   - tsconfig.json
   - src/server/http/route-handler.ts
   - src/shared/api/schemas.ts
-last_reviewed: 2026-12-07
+  - src/shared/api/http-client.ts
+last_reviewed: 2026-12-08
 ---
 
 # Coding conventions
@@ -26,7 +27,8 @@ explains each rule and shows where it is applied. Reviewers (human or agent) che
 | One composition root | Only `server/container.ts` instantiates adapters and services. |
 | Thin routes | A route file parses input, calls one service method and returns. No business logic. |
 | Client/server separation | `features/` and `ui/` import only types, schemas and pure functions from server-side folders. Server modules that must never reach the client import `'server-only'`. |
-| Feature structure | Frontend logic goes to `model/` (pure), side effects to `hooks/`, user actions to `commands/`, rendering to `components/`; only `api/` calls `fetch`. |
+| Feature structure | Frontend logic goes to `model/` (pure), side effects to `hooks/`, user actions to `commands/`, rendering to `components/`; only `api/` modules and `src/shared/api/http-client.ts` call `fetch` (the client adds the CSRF and connection-binding headers). |
+| Session-scoped services | Anything that depends on the broker is built per activation in `server/session-factory.ts` and reached through `ctx.conn`; process-wide services live in `server/container.ts` ([ADR-0012](../architecture/decisions/0012-active-connection-context.md)). |
 
 ## Safety rules (non-negotiable)
 
@@ -39,7 +41,11 @@ explains each rule and shows where it is applied. Reviewers (human or agent) che
    for app state that does not touch the broker.
 5. Every new protected operation gets tests in the style of `src/application/broker/protection.test.ts`
    (read-only, external, protected patterns, confirmation).
-6. Never log payloads, credentials or query strings; never return internal error details to clients.
+6. Never log payloads, credentials or query strings; never return internal error details to clients. Pass error
+   text that may contain URLs through `redactCredentials`; never return passwords or CA PEMs.
+7. Broker routes use `route()` (connection-bound writes); routes that do not touch the broker use `appRoute()`.
+   Admin-only reads use `adminOnly`, and reads that use another connection's credentials also `audit`.
+8. Listings and exports respect `VISIBLE_RESOURCES` (`application/topology/visible-resources.ts`).
 
 See the [Security model](../security/security-model.md).
 
@@ -49,7 +55,8 @@ See the [Security model](../security/security-model.md).
   array sizes). Custom messages are i18n keys.
 - Optional form fields: use `nullable()` for create, `patchable()` for PATCH (absent stays absent).
 - Throw `AppError` with the right code: `validation` (400), `notFound` (404), `precondition` (409), `forbidden`
-  (403), `upstream` (502). Anything else becomes a generic 500.
+  (403), `upstream` (502), `noConnection` / `connectionChanged` (409 with a `code` the UI reacts to). Anything else
+  becomes a generic 500.
 - Use `isAppError()` instead of `instanceof` (modules can be loaded twice by Next.js).
 
 ## Internationalization

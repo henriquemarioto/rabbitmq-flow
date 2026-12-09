@@ -4,7 +4,7 @@ import { format, raw, type Message } from '@/i18n';
  * Erros de negócio. Cada camada externa decide como representá-los
  * (ex.: a camada HTTP traduz `code` para status code e `detail` para o idioma do usuário).
  */
-export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'PRECONDITION' | 'FORBIDDEN' | 'UPSTREAM';
+export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'PRECONDITION' | 'FORBIDDEN' | 'UPSTREAM' | 'NO_CONNECTION' | 'CONNECTION_CHANGED';
 
 /**
  * Marca global: o mesmo módulo pode ser carregado em mais de um bundle (ex.: instrumentation
@@ -45,6 +45,16 @@ export class AppError extends Error {
   static upstream(detail: Message, cause?: unknown): AppError {
     return new AppError('UPSTREAM', detail, { cause });
   }
+
+  /** Nenhuma conexão ativa: a interface volta para a tela de conexões. */
+  static noConnection(detail: Message): AppError {
+    return new AppError('NO_CONNECTION', detail);
+  }
+
+  /** A escrita foi feita para outra conexão (ou vhost) que não a ativa: a interface recarrega. */
+  static connectionChanged(detail: Message): AppError {
+    return new AppError('CONNECTION_CHANGED', detail);
+  }
 }
 
 export const isAppError = (value: unknown): value is AppError =>
@@ -54,3 +64,9 @@ export const isAppError = (value: unknown): value is AppError =>
 export const errorMessage = (error: unknown): Message =>
   isAppError(error) ? error.detail : raw((error as Error)?.message ?? String(error));
 
+
+/**
+ * A conexão AMQP foi fechada de propósito (troca de conexão ou desligamento).
+ * Não é falha do usuário: quem recebe não deve desfazer a intenção gravada (running/autoStart).
+ */
+export const isConnectionClosed = (error: unknown): boolean => isAppError(error) && error.detail.key === 'connection.closed';

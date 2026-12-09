@@ -166,3 +166,35 @@ export const moveMessagesForm = (queues: readonly string[]): FieldSpec[] => [
   { name: 'max', label: 'move.max', type: 'number', min: MOVE_LIMIT.min, max: MOVE_LIMIT.max, default: '100' },
 ];
 
+
+/** Republicar uma cópia: destino (exchange ou fila), conteúdo, headers e propriedades editáveis. */
+export const republishForm = (exchanges: readonly string[], queues: readonly string[]): FieldSpec[] => [
+  {
+    name: 'target',
+    label: 'browser.republishTarget',
+    type: 'select',
+    options: [
+      { value: 'exchange', label: msg('browser.republishToExchange') },
+      { value: 'queue', label: msg('browser.republishToQueue') },
+    ],
+  },
+  {
+    name: 'exchange',
+    label: 'browser.republishExchange',
+    type: 'select',
+    options: exchanges.map((name) => ({ value: name, label: raw(name) })),
+    show: (v) => v.target === 'exchange',
+  },
+  { name: 'routingKey', label: 'form.routingKey', show: (v) => v.target === 'exchange' },
+  {
+    name: 'queue',
+    label: 'browser.republishQueue',
+    type: 'select',
+    options: queues.map((name) => ({ value: name, label: raw(name) })),
+    show: (v) => v.target === 'queue',
+  },
+  { name: 'payload', label: 'form.payload', type: 'textarea', rows: 8 },
+  { name: 'headers', label: 'form.headers', type: 'textarea', rows: 4 },
+  { name: 'priority', label: 'form.priority', type: 'number', min: 0, max: 255 },
+  { name: 'persistent', label: 'browser.persistent', type: 'checkbox' },
+];

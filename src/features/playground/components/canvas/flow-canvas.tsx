@@ -40,6 +40,8 @@ export interface FlowCanvasProps {
   overlay?: ReactNode;
   /** Conteúdo fixo no topo, centralizado (ex.: busca). */
   toolbar?: ReactNode;
+  /** Painel fixo no canto superior direito (ex.: testador de roteamento). */
+  panel?: ReactNode;
   /** Há um filtro ativo: o canvas vazio mostra outra mensagem. */
   filtered?: boolean;
   /** Somente leitura: sem conectar, apagar ou soltar itens (arrastar para organizar continua valendo). */
@@ -47,7 +49,7 @@ export interface FlowCanvasProps {
 }
 
 /** Superfície do React Flow: arrastar, conectar, soltar itens da paleta. */
-export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onBeforeDelete, onCreate, status, overlay, toolbar, filtered, readOnly = false }: FlowCanvasProps) {
+export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onBeforeDelete, onCreate, status, overlay, toolbar, panel, filtered, readOnly = false }: FlowCanvasProps) {
   const { screenToFlowPosition } = useReactFlow();
   const { t } = useI18n();
 
@@ -94,6 +96,7 @@ export function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange, onConne
         <Background variant={BackgroundVariant.Dots} gap={24} size={2} color="#d9ccb4" />
         {overlay && <Panel position="top-left">{overlay}</Panel>}
         {toolbar && <Panel position="top-center">{toolbar}</Panel>}
+        {panel && <Panel position="top-right">{panel}</Panel>}
         <Controls showInteractive={false} />
         <MiniMap<PlaygroundNode>
           pannable

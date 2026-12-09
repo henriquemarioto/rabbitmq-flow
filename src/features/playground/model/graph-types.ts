@@ -30,6 +30,8 @@ export type FlowEdgeData = {
   /** Há tráfego passando: anima partículas. */
   active: boolean;
   label: string;
+  /** Testador de roteamento: aresta no caminho da mensagem (`hit`) ou fora dele (`dim`). */
+  route?: 'hit' | 'dim';
 };
 
 export type FlowEdge = Edge<FlowEdgeData, 'flow'>;

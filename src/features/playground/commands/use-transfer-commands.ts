@@ -43,3 +43,21 @@ export function useImportCommand({ run, topology }: CommandDeps) {
     [confirm, notify, run, t, topology],
   );
 }
+
+/** Baixa o `definitions.json` do vhost e o salva com o nome sugerido pelo servidor. */
+export function useDefinitionsDownload() {
+  const notify = useToast();
+  return useCallback(async () => {
+    try {
+      const { blob, filename } = await api.definitions();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename ?? 'definitions.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      notify((error as Error).message, 'error');
+    }
+  }, [notify]);
+}

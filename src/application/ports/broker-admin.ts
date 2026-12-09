@@ -3,12 +3,14 @@ import type {
   Binding,
   BindingRef,
   BindingSpec,
+  BrokerDiagnostics,
   BrokerOverview,
   ClientActivity,
   DeadLetterSpec,
   Exchange,
   ExchangeSpec,
   PeekedMessage,
+  Policy,
   Queue,
   QueueSpec,
 } from '@/domain/broker';
@@ -27,6 +29,13 @@ export interface BrokerAdmin {
    */
   listClientActivity(): Promise<ClientActivity>;
   overview(): Promise<BrokerOverview>;
+  /** Policies do vhost. */
+  listPolicies(): Promise<Policy[]>;
+  /**
+   * Nós, conexões do vhost e churn do cluster, para o painel de saúde. Partes que o usuário
+   * não pode ler (sem a tag `monitoring`) vêm `null` em vez de erro.
+   */
+  diagnostics(): Promise<BrokerDiagnostics>;
   exists(kind: ResourceKind, name: string): Promise<boolean>;
   /** Policy aplicada à fila (`null` se nenhuma). */
   queuePolicy(name: string): Promise<string | null>;

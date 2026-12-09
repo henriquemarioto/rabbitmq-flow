@@ -1,4 +1,4 @@
-import { AppError, errorMessage } from '@/domain/shared/errors';
+import { AppError, errorMessage, isConnectionClosed } from '@/domain/shared/errors';
 import { msg, type Message } from '@/i18n';
 import {
   applyProducerPatch,
@@ -90,6 +90,15 @@ export class ProducerService implements QueueDeletionListener {
     [...this.tickers.keys()].forEach((id) => this.stop(id));
   }
 
+  /**
+   * Para os tickers sem registrar a parada (troca de conexão): `autoStart` continua `true`,
+   * então `resume()` os retoma quando a conexão for ativada de novo.
+   */
+  suspendAll(): void {
+    for (const cancel of this.tickers.values()) cancel();
+    this.tickers.clear();
+  }
+
   /** Retoma os producers que estavam em modo contínuo (boot). */
   resume(): void {
     for (const producer of this.deps.repository.list()) {
@@ -123,6 +132,12 @@ export class ProducerService implements QueueDeletionListener {
   private startTicker(producer: Producer): void {
     const cancel = this.deps.scheduler.every(1000 / producer.rate, () => {
       this.publishNext(producer.id).catch((error: unknown) => {
+        // Conexão fechada de propósito: só para o ticker, sem gravar `autoStart: false`.
+        if (isConnectionClosed(error)) {
+          this.tickers.get(producer.id)?.();
+          this.tickers.delete(producer.id);
+          return;
+        }
         this.deps.events.record({ type: 'error', source: producer.name, message: msg('event.publishFailed', { reason: errorMessage(error) }) });
         this.stop(producer.id);
       });

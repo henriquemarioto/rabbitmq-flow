@@ -18,7 +18,14 @@ const ITEMS: ReadonlyArray<{ kind: NodeKind; label: string; description: Message
   { kind: 'consumer', label: 'Consumer', description: 'palette.consumer', icon: <ConsumerIcon size={18} /> },
 ];
 
-export function Palette({ onCreate, disabled = false }: { onCreate(kind: NodeKind): void; disabled?: boolean }) {
+interface PaletteProps {
+  /** Tipos exibidos, na ordem da paleta. */
+  kinds: readonly NodeKind[];
+  onCreate(kind: NodeKind): void;
+  disabled?: boolean;
+}
+
+export function Palette({ kinds, onCreate, disabled = false }: PaletteProps) {
   const { t } = useI18n();
   const startDrag = (kind: NodeKind) => (event: DragEvent) => {
     event.dataTransfer.setData(PALETTE_DRAG_TYPE, kind);
@@ -27,7 +34,7 @@ export function Palette({ onCreate, disabled = false }: { onCreate(kind: NodeKin
 
   return (
     <>
-      {ITEMS.map((item) => (
+      {ITEMS.filter((item) => kinds.includes(item.kind)).map((item) => (
         <button
           key={item.kind}
           type="button"
