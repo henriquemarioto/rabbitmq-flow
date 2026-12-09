@@ -61,7 +61,7 @@ docker compose -f docker-compose.external.yml up -d --build
 npm ci && npm run build && npm start
 ```
 
-**Mudança incompatível:** a `RABBITMQ_URL` não tem mais valor padrão ([detalhes](docs/reference/configuration.md#breaking-change-rabbitmq_url-has-no-default)). Principais variáveis: `RABBITMQ_URL` (conexão do ambiente), `AUTH_USERNAME`/`AUTH_PASSWORD` (login no dashboard), `CONNECTIONS_ENCRYPTION_KEY` (chave do cofre), `READ_ONLY` (só visualização) e `DATA_DIR` (estado local). Todas as variáveis, com padrões e validação: [docs/reference/configuration.md](docs/reference/configuration.md).
+A `RABBITMQ_URL` não tem valor padrão: sem ela, o app abre na tela inicial sem conexão ativa ([detalhes](docs/reference/configuration.md#rabbitmq_url-has-no-default)). Principais variáveis: `RABBITMQ_URL` (conexão do ambiente), `AUTH_USERNAME`/`AUTH_PASSWORD` (login no dashboard), `CONNECTIONS_ENCRYPTION_KEY` (chave do cofre), `READ_ONLY` (só visualização) e `DATA_DIR` (estado local). Todas as variáveis, com padrões e validação: [docs/reference/configuration.md](docs/reference/configuration.md).
 
 ## Segurança
 
@@ -108,7 +108,7 @@ Um único app **Next.js 16 (App Router) + TypeScript strict** serve a interface 
 
 ## Contribuindo
 
-Veja [CONTRIBUTING.md](CONTRIBUTING.md). Para reportar vulnerabilidades, veja [SECURITY.md](SECURITY.md).
+Veja [CONTRIBUTING.md](CONTRIBUTING.md). Notas de versão: [CHANGELOG.md](CHANGELOG.md). Para reportar vulnerabilidades, veja [SECURITY.md](SECURITY.md).
 
 ## Licença
 

@@ -10,7 +10,7 @@ sources:
   - .github/workflows/release.yml
   - src/server/boot.ts
   - src/infrastructure/persistence/state-migration.ts
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # Deployment
@@ -114,13 +114,19 @@ Keep credentials and `CONNECTIONS_ENCRYPTION_KEY` in a Secret, expose the Servic
 and authentication. `/api/ready` returns 200 without an active connection (the pod can serve the home screen) and
 503 while the active connection's AMQP or Management API is down.
 
-## Upgrading from single-vhost versions
+## Migrating from pre-1.0 development builds
 
-- `RABBITMQ_URL` no longer has a default; set it to keep an environment connection
-  ([Configuration](../reference/configuration.md#breaking-change-rabbitmq_url-has-no-default)).
-- On first start, `DATA_DIR/state.json` is moved to `DATA_DIR/state/env/<hash>.json` (not overwritten if present),
-  so producers, consumers, layout and the managed registry of the environment connection are kept.
-- The environment connection always opens on the vhost configured in `.env` after a restart.
+Version 1.0.0 is the first release. Development builds made before it (from the repository, never tagged or
+published) worked on a single vhost and differ in two ways:
+
+- They fell back to `amqp://guest:guest@localhost:5672` when `RABBITMQ_URL` was unset; now an unset `RABBITMQ_URL`
+  means no environment connection, so set it to keep one
+  ([Configuration](../reference/configuration.md#rabbitmq_url-has-no-default)).
+- They kept their state in `DATA_DIR/state.json`. On the first start with `RABBITMQ_URL` set, that file is moved
+  once to `DATA_DIR/state/env/<hash>.json` (not overwritten if present), so producers, consumers, layout and the managed
+  registry of the environment connection are kept.
+
+The environment connection always opens on the vhost configured in `.env` after a restart.
 
 ## RabbitMQ permissions
 
