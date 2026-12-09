@@ -7,14 +7,19 @@ sources:
   - src/application/scenarios/scenario-builder.ts
   - src/application/scenarios/scenario-installer.ts
   - src/application/scenarios/scenario-service.ts
-last_reviewed: 2026-12-07
+  - src/features/playground/components/sidebar/sidebar.tsx
+last_reviewed: 2026-12-08
 ---
 
 # Scenarios
 
 Scenarios are declarative recipes that build a complete RabbitMQ pattern — exchanges, queues, bindings, producers
-and consumers — with one click in the sidebar (`POST /api/scenarios/{key}`). They exist to demonstrate classic
-messaging patterns and are designed to coexist with anything already in the vhost.
+and consumers — with one click in the sidebar's **Playground** section (`POST /api/scenarios/{key}`). They exist to
+demonstrate classic messaging patterns and are designed to coexist with anything already in the vhost of the
+active connection.
+
+The Playground section is collapsed by default (the choice is kept in the browser's `localStorage` key
+`flow-playground-open`); it also holds the *Producer* and *Consumer* palette items and *Clear what I created*.
 
 ## Catalog
 
@@ -46,7 +51,8 @@ Titles and descriptions are i18n keys (`scenario.<name>.title|description`) and 
 5. **Start** the scenario's own consumers and producers; nothing else is started or stopped.
 
 Because of steps 2–4, a scenario never deletes or modifies existing resources, can be loaded several times
-(`orders-1`, `orders-2`…) and can be combined with other scenarios. Loading is refused in read-only mode.
+(`orders-1`, `orders-2`…) and can be combined with other scenarios. Loading is refused in read-only mode (global
+or of the active connection).
 
 ## Adding a scenario
 

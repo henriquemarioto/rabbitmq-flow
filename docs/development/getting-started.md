@@ -7,7 +7,7 @@ sources:
   - CONTRIBUTING.md
   - docker-compose.yml
   - .env.example
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-08
 ---
 
 # Getting started
@@ -33,14 +33,20 @@ day. Read [Coding conventions](conventions.md) and [Workflow](workflow.md) befor
 git clone https://github.com/henriquemarioto/rabbitmq-flow.git
 cd rabbitmq-flow
 docker compose up -d rabbitmq     # broker only: AMQP 5672, Management UI http://localhost:15672 (guest/guest)
-cp .env.example .env.local        # optional: defaults already point to localhost
+cp .env.example .env.local        # sets RABBITMQ_URL to the local broker (the environment connection)
 npm install
 npm run dev                       # http://localhost:3000
 ```
 
-The dev server starts the simulation once (`src/instrumentation.ts`); HMR reuses the same container through
-`globalThis`. State is written to `./data/state.json` (git-ignored). Delete `data/` to start from scratch (the app
-will then treat existing resources as external).
+The app opens on the **home screen** (`/`). With `RABBITMQ_URL` set, the environment connection is activated on
+the first boot and *Open* goes to the canvas (`/canvas`); without it (there is no default), add the broker with
+*New connection* (for example by pasting `amqp://guest:guest@localhost:5672`). The Playground section of the
+sidebar (producers, consumers, scenarios) is collapsed by default.
+
+The dev server creates the container once (`src/instrumentation.ts`); HMR reuses it through `globalThis`. Local data
+goes to `./data/` (git-ignored): the encrypted vault and its generated key (`connections.key`, the app warns about
+it), `app-state.json` and one state file per connection and vhost under `state/`. Delete `data/` to start from
+scratch (saved connections are lost and the app treats existing resources as external).
 
 ## Commands
 
@@ -78,7 +84,8 @@ Generated and ignored: `.next/`, `node_modules/`, `data/`, `.e2e-data/`, `test-r
 
 ## Exploring the code
 
-- Start at `src/server/container.ts` (what exists and how it is wired) and `src/app/api` (what the UI can do).
+- Start at `src/server/container.ts` (global services), `src/server/session-factory.ts` (what exists per active
+  connection) and `src/app/api` (what the UI can do).
 - For a feature, follow [Data flows](../architecture/data-flows.md).
 - The project can also be explored with the graphify knowledge graph (`/graphify` in Claude Code); its output in
   `graphify-out/` is local only.

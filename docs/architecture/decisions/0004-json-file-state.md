@@ -5,14 +5,16 @@ audience: contributors
 sources:
   - src/infrastructure/persistence/json-state-file.ts
   - src/infrastructure/persistence/state-store.ts
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-08
 ---
 
 # ADR-0004: Process-local state in a JSON file (single replica)
 
 ## Status
 
-Accepted.
+Superseded by [ADR-0012](0012-active-connection-context.md) — 2026-12-07. State is now one file per
+connection and vhost, and the replica rule is one replica per `DATA_DIR`; the JSON format, debounce and atomic
+writes described here still apply.
 
 ## Context
 
@@ -36,5 +38,6 @@ storage behind ports, so another store can replace it without touching use cases
 
 ## Related documents
 
-- [Data model](../../reference/data-model.md#persisted-state-statejson)
+- [ADR-0012: Active connection context](0012-active-connection-context.md)
+- [Data model](../../reference/data-model.md#persisted-state-per-connection-and-vhost)
 - [Deployment](../../operations/deployment.md)

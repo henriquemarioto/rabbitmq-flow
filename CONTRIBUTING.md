@@ -6,9 +6,9 @@ Thanks for your interest! Issues and pull requests are welcome.
 
 ```bash
 docker compose up -d rabbitmq   # local broker
-cp .env.example .env.local
+cp .env.example .env.local      # RABBITMQ_URL = the local broker (optional: connections can be added in the UI)
 npm install
-npm run dev                     # http://localhost:3000
+npm run dev                     # http://localhost:3000 (home screen; the canvas is at /canvas)
 ```
 
 Before opening a PR:
@@ -41,8 +41,11 @@ The full developer documentation lives in [docs/](docs/README.md): start with
 - Clean Architecture (see [docs/architecture/overview.md](docs/architecture/overview.md)): `domain` depends on nothing; `application`
   only on `domain` and the ports; infrastructure implements the ports.
 - **Every operation that changes the broker goes through the `AccessGuard`** (`src/application/access`). New routes
-  that write to the broker must respect `READ_ONLY`, external resources and `PROTECTED_RESOURCES`, and have tests
-  (see `src/application/broker/protection.test.ts`).
+  that write to the broker use `route()` (writes are bound to the active connection), must respect read-only mode,
+  external resources and protected names, and have tests (see `src/application/broker/protection.test.ts`).
+  Broker-dependent services are built per connection in `src/server/session-factory.ts`.
+- **Secrets never leave the server**: no API returns passwords or CA certificates, and error text that may contain
+  URLs goes through `redactCredentials`.
 - Operations that delete data require explicit confirmation of the resource name (`?confirm=<name>`).
 - Routes that change anything are declared with `writes: true` (or are POST/PUT/PATCH/DELETE) so the viewer
   profile is denied and the action is audited.
