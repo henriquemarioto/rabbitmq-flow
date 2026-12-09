@@ -330,8 +330,10 @@ bodies and query strings are never logged. See [Observability](../operations/obs
 ## F-29 Connection manager
 
 - **Home screen** (`/`): lists the environment connection (from `RABBITMQ_URL`, if set) first, then the saved
-  connections by last use. Each card shows name, `host:port`, vhost, environment tag, read-only badge, last use and
-  whether it is active. *Open* activates the connection and goes to the canvas.
+  connections by last use. Each card shows name, `scheme://host:port`, vhost, username, environment tag, read-only
+  badge, last use and whether it is active. *Open* activates the connection and goes to the canvas. Viewers do not
+  receive the address and username of any connection: the card says they are hidden and shows no *Edit* or
+  *Delete* (see the [Security model](../security/security-model.md#connections-and-secrets)).
 - **Saved connections** are created, edited and deleted from the home screen by admins. The form accepts a pasted
   AMQP URL (parsed in the browser into fields, so a URL with a password is never sent as one string), and has
   name, scheme, host, port, vhost (with *List vhosts*), username, password, Management URL (derived from the host

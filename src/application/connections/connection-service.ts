@@ -13,7 +13,7 @@ import {
 } from '@/domain/connections';
 import { AppError, isAppError } from '@/domain/shared/errors';
 import { msg, raw } from '@/i18n';
-import type { ConnectionsPage, ConnectionSummary } from '@/shared/contracts';
+import type { ConnectionEndpoint, ConnectionsPage, ConnectionSummary } from '@/shared/contracts';
 import type {
   AppState,
   AppStateRepository,
@@ -72,7 +72,7 @@ export class ConnectionService implements ConnectionResolver {
     const status = this.deps.vault.status();
     const current = this.deps.active.current();
     return {
-      connections: this.list(),
+      connections: this.list(session),
       activeId: current?.id ?? null,
       activeVhost: current?.vhost ?? null,
       vault: { state: status.state, keySource: status.keySource },
@@ -81,13 +81,18 @@ export class ConnectionService implements ConnectionResolver {
     };
   }
 
-  /** A conexão do `.env` primeiro; depois as salvas, das usadas mais recentemente. */
-  list(): ConnectionSummary[] {
+  /**
+   * A conexão do `.env` primeiro; depois as salvas, das usadas mais recentemente.
+   * Só o administrador vê endereço, usuário e TLS: o leitor não ativa nem edita conexões,
+   * e esses dados apontariam brokers (inclusive de produção) que ele nem pode abrir.
+   */
+  list(session: Session): ConnectionSummary[] {
     const state = this.deps.appState.get();
+    const reveal = session.role === 'admin';
     const stored = this.deps.allowManagement ? this.deps.vault.list() : [];
-    const env = this.deps.envConnection ? [this.summarize(this.deps.envConnection.profile, true, state)] : [];
+    const env = this.deps.envConnection ? [this.summarize(this.deps.envConnection.profile, true, state, reveal)] : [];
     const saved = stored
-      .map((c) => this.summarize(c, c.secret.password !== '', state))
+      .map((c) => this.summarize(c, c.secret.password !== '', state, reveal))
       .sort((a, b) => (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? '') || a.name.localeCompare(b.name));
     return [...env, ...saved];
   }
@@ -111,7 +116,7 @@ export class ConnectionService implements ConnectionResolver {
       secret: { password },
     };
     this.deps.vault.save(connection);
-    return this.summarize(connection, true, this.deps.appState.get());
+    return this.summarize(connection, true, this.deps.appState.get(), true);
   }
 
   async update(id: string, patch: ConnectionPatch): Promise<ConnectionSummary> {
@@ -136,7 +141,7 @@ export class ConnectionService implements ConnectionResolver {
     this.deps.vault.save(next);
     // Credenciais ou proteções novas valem já: a sessão ativa é recriada com elas.
     await this.deps.active.reloadIfActive(id);
-    return this.summarize(next, true, this.deps.appState.get());
+    return this.summarize(next, true, this.deps.appState.get(), true);
   }
 
   async delete(id: string, confirm: string | null | undefined): Promise<void> {
@@ -257,7 +262,13 @@ export class ConnectionService implements ConnectionResolver {
     return { scheme, host, port, vhost, username: secret.managementUser ?? username, managementUrl, tls, password: secret.managementPassword ?? secret.password };
   }
 
-  private summarize(profile: ConnectionProfile, hasPassword: boolean, state: Pick<AppState, 'lastUsed' | 'lastVhost'>): ConnectionSummary {
+  /** `reveal = false` omite o endpoint. create/update são escritas (o leitor é barrado antes), então revelam. */
+  private summarize(
+    profile: ConnectionProfile,
+    hasPassword: boolean,
+    state: Pick<AppState, 'lastUsed' | 'lastVhost'>,
+    reveal: boolean,
+  ): ConnectionSummary {
     const access = effectiveAccess(this.deps.globalAccess, profile.settings);
     const editable = profile.source === 'vault' && this.deps.allowManagement && this.deps.vault.status().state !== 'locked';
     // Lista explícita de campos: nada do perfil (nem segredos ou o PEM) passa sem querer.
@@ -267,13 +278,8 @@ export class ConnectionService implements ConnectionResolver {
       source: profile.source,
       editable,
       environment: profile.environment,
-      scheme: profile.scheme,
-      host: profile.host,
-      port: profile.port,
+      endpoint: reveal ? endpointOf(profile) : null,
       vhost: profile.vhost,
-      username: profile.username,
-      managementUrl: profile.managementUrl,
-      tls: { hasCa: profile.tls.caPem !== null, skipVerify: profile.tls.skipVerify },
       settings: { ...profile.settings, protectedPatterns: [...profile.settings.protectedPatterns] },
       effective: { readOnly: access.readOnly, readOnlySource: access.readOnly ? (access.readOnlySource ?? 'global') : null },
       hasPassword,
@@ -292,6 +298,15 @@ export class ConnectionService implements ConnectionResolver {
     throw new Error('Could not generate a unique connection id');
   }
 }
+
+const endpointOf = (profile: ConnectionProfile): ConnectionEndpoint => ({
+  scheme: profile.scheme,
+  host: profile.host,
+  port: profile.port,
+  username: profile.username,
+  managementUrl: profile.managementUrl,
+  tls: { hasCa: profile.tls.caPem !== null, skipVerify: profile.tls.skipVerify },
+});
 
 const definedOnly = <T extends object>(value: T): Partial<T> =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;

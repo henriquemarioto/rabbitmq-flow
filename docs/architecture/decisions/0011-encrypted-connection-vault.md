@@ -10,7 +10,7 @@ sources:
   - src/infrastructure/rabbitmq/http-transport.ts
   - src/application/connections/connection-service.ts
   - src/application/ports/connections.ts
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # ADR-0011: Encrypted connection vault
@@ -44,7 +44,7 @@ Alternatives considered:
   once in `DATA_DIR/connections.key` (temporary file with mode `0600`, `fsync`, then `link`, so an existing key is
   never overwritten) and the app warns at startup, on the home screen and in `/api/health`.
 - Writes are synchronous and atomic (unique temporary file, `fsync`, rename, mode `0600`).
-- Passwords are **write-only**: no API response contains them; summaries carry `hasPassword` and `tls.hasCa`
+- Passwords are **write-only**: no API response contains them; summaries carry `hasPassword` and `endpoint.tls.hasCa`
   instead of the password and the CA PEM. A saved password is only sent to the endpoint and TLS settings it was
   saved with.
 - If the file cannot be decrypted (other key, tampered file, unknown format), the vault becomes **locked**:

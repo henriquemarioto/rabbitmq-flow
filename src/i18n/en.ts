@@ -493,6 +493,7 @@ export const en = {
   'home.saved': 'Connection "{name}" saved',
   'home.disconnect': 'Disconnect',
   'home.readOnly': 'read-only',
+  'home.endpointHidden': 'Hidden: only admins see the address and user',
   'home.viewerHint': 'Your profile is read-only (viewer): only an admin can open or manage connections.',
   'home.managementDisabled': 'This server only allows the environment (.env) connection (ALLOW_CONNECTION_MANAGEMENT=false).',
   'home.loadFailed': 'Could not load the connections: {reason}',
