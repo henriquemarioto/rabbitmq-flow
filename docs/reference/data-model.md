@@ -140,7 +140,7 @@ DATA_DIR/
 ├── state/
 │   └── <connectionId>/
 │       └── <vhostKey>.json       simulation, layout, managed registry of one vhost
-└── state.json                    legacy (single-vhost versions); moved once to state/env/<vhostKey>.json
+└── state.json                    legacy (pre-1.0 builds); moved once to state/env/<vhostKey>.json
 ```
 
 All files are written atomically (unique temporary file, `fsync`, rename) with mode `0600`; directories are created

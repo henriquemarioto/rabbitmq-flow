@@ -5,7 +5,7 @@
  * - seção final "## Related documents" (exceto o índice docs/README.md);
  * - caminhos em `sources` existem;
  * - links relativos (e âncoras dentro de arquivos .md) apontam para algo que existe.
- * Também confere os links relativos de README.md, README.pt-BR.md, CONTRIBUTING.md e SECURITY.md.
+ * Também confere os links relativos de README.md, README.pt-BR.md, CONTRIBUTING.md, SECURITY.md e CHANGELOG.md.
  *
  *   npm run docs:check
  */
@@ -14,7 +14,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const DOCS = path.join(ROOT, 'docs');
-const ROOT_FILES = ['README.md', 'README.pt-BR.md', 'CONTRIBUTING.md', 'SECURITY.md'];
+const ROOT_FILES = ['README.md', 'README.pt-BR.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md'];
 const REQUIRED_KEYS = ['title', 'description', 'audience', 'sources', 'last_reviewed'] as const;
 const AUDIENCES = new Set(['users', 'operators', 'contributors', 'everyone']);
 

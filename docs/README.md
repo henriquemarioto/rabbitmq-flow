@@ -3,7 +3,7 @@ title: RabbitMQ Flow documentation
 description: Entry point to the project documentation, organized by topic.
 audience: everyone
 sources: []
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # RabbitMQ Flow documentation
@@ -14,7 +14,8 @@ queue history and diagnosis, message browser, health panel, definitions export, 
 producers/consumers and ready-made scenarios, and protections that make it safe to point at a production broker. This folder documents the whole project: what it does, what it must guarantee, how it
 is built, how to run it and how to change it.
 
-The top-level [README](../README.md) is the short, user-facing introduction. Everything here goes deeper.
+The top-level [README](../README.md) is the short, user-facing introduction. Everything here goes deeper. Changes per
+release are listed in the [CHANGELOG](../CHANGELOG.md).
 
 ## Map
 

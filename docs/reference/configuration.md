@@ -11,7 +11,7 @@ sources:
   - src/domain/connections/amqp-url.ts
   - src/infrastructure/connections/vault-key.ts
   - src/server/boot.ts
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # Configuration
@@ -49,20 +49,17 @@ startup warning, when `RABBITMQ_URL` is not set.
    `?heartbeat=` in the URL wins; without it, `RABBITMQ_HEARTBEAT` applies.
 5. The URL is logged with the password replaced by `***`.
 
-### Breaking change: `RABBITMQ_URL` has no default
+### `RABBITMQ_URL` has no default
 
-Earlier versions used `amqp://guest:guest@localhost:5672` when `RABBITMQ_URL` was unset. Now an unset
-`RABBITMQ_URL` means *no environment connection*: the app starts on the home screen with no active connection
-(`/api/ready` answers 200 with `connection: false`).
+An unset `RABBITMQ_URL` means *no environment connection*: the app starts on the home screen with no active
+connection (`/api/ready` answers 200 with `connection: false`). Add the broker as a saved connection on the home
+screen, or set `RABBITMQ_URL` (for a local broker, `amqp://guest:guest@localhost:5672/%2F`, as `.env.example` and
+`docker-compose.yml` do). The first boot activates the environment connection automatically; afterwards the last
+active connection and vhost are restored.
 
-To keep the previous behavior:
-
-1. Set `RABBITMQ_URL=amqp://guest:guest@localhost:5672/%2F` (as `.env.example` and `docker-compose.yml` do), **or**
-   add the broker as a saved connection on the home screen.
-2. Existing state is kept: on the first start, `DATA_DIR/state.json` is moved once to the environment
-   connection's state file (`DATA_DIR/state/env/<hash>.json`); nothing is overwritten if that file already exists.
-3. The first boot activates the environment connection automatically; afterwards the last active connection and
-   vhost are restored.
+Pre-1.0 development builds fell back to `amqp://guest:guest@localhost:5672` when `RABBITMQ_URL` was unset and kept a
+single state file; if you ran one, see
+[Migrating from pre-1.0 development builds](../operations/deployment.md#migrating-from-pre-10-development-builds).
 
 ## Every connection
 

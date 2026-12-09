@@ -7,7 +7,7 @@ sources:
   - CONTRIBUTING.md
   - .claude/agents
   - .github/pull_request_template.md
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-09
 ---
 
 # Workflow and agents
@@ -52,7 +52,7 @@ flowchart LR
 | 4. Implement | `code-implementer` | Code following [conventions](conventions.md), with i18n keys and guard checks |
 | 5. Test | `test-engineer` | New/updated unit and E2E tests; runs them and reports results |
 | 6. Review | `code-reviewer` (always) and `security-reviewer` (when sensitive) | Findings ranked by severity; blocking findings go back to step 4 |
-| 7. Document | `docs-maintainer` | Updated docs (`last_reviewed` bumped), new ADR when an architectural decision was made, `npm run docs:check` green |
+| 7. Document | `docs-maintainer` | Updated docs (`last_reviewed` bumped), a `CHANGELOG.md` entry under `[Unreleased]` for user-facing changes, new ADR when an architectural decision was made, `npm run docs:check` green |
 | 8. Verify | Main session | `npm run lint && npm run typecheck && npm test && npm run docs:check`; plus `npm run build && npm run e2e` for UI/broker changes |
 | 9. Deliver | Main session | Conventional commit(s), push, PR with the template filled in; never merge |
 

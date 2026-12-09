@@ -61,7 +61,7 @@ docker compose -f docker-compose.external.yml up -d --build
 npm ci && npm run build && npm start
 ```
 
-**Breaking change:** `RABBITMQ_URL` no longer has a default ([details](docs/reference/configuration.md#breaking-change-rabbitmq_url-has-no-default)). Main variables: `RABBITMQ_URL` (environment connection), `AUTH_USERNAME`/`AUTH_PASSWORD` (dashboard login), `CONNECTIONS_ENCRYPTION_KEY` (vault key), `READ_ONLY` (view only) and `DATA_DIR` (local state). Every variable, with defaults and validation: [docs/reference/configuration.md](docs/reference/configuration.md).
+`RABBITMQ_URL` has no default: without it the app starts on the home screen with no active connection ([details](docs/reference/configuration.md#rabbitmq_url-has-no-default)). Main variables: `RABBITMQ_URL` (environment connection), `AUTH_USERNAME`/`AUTH_PASSWORD` (dashboard login), `CONNECTIONS_ENCRYPTION_KEY` (vault key), `READ_ONLY` (view only) and `DATA_DIR` (local state). Every variable, with defaults and validation: [docs/reference/configuration.md](docs/reference/configuration.md).
 
 ## Safety
 
@@ -108,7 +108,7 @@ A single **Next.js 16 (App Router) + strict TypeScript** app serves the UI and t
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). To report vulnerabilities, see [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Release notes: [CHANGELOG.md](CHANGELOG.md). To report vulnerabilities, see [SECURITY.md](SECURITY.md).
 
 ## License
 

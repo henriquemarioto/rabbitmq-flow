@@ -1,6 +1,6 @@
 name: Release image
 
-# Publica a imagem no GitHub Container Registry ao criar uma tag v* (ex.: v2.1.0).
+# Publica a imagem no GitHub Container Registry ao criar uma tag v* (ex.: v1.0.0).
 on:
   push:
     tags: ['v*']

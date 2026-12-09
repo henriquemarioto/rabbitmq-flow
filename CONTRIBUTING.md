@@ -62,3 +62,11 @@ The full developer documentation lives in [docs/](docs/README.md): start with
 - Every document follows [docs/documentation-guide.md](docs/documentation-guide.md) (front matter, one H1, *Related
   documents* last); `npm run docs:check` verifies it and the links, and CI runs it.
 - New or reversed architectural decisions get an ADR in `docs/architecture/decisions/`.
+
+## Changelog
+
+[CHANGELOG.md](CHANGELOG.md) follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+[Semantic Versioning](https://semver.org/). A PR with a user-facing change (feature, fix, security, removal) adds a
+line under `## [Unreleased]`, in the matching group (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
+`Security`). On release, that section is renamed to the version and date and a new empty `[Unreleased]` is added
+(see the [release procedure](docs/operations/ci-cd.md#release-procedure)).

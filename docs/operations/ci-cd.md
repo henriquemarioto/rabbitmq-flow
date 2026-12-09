@@ -8,7 +8,8 @@ sources:
   - .github/dependabot.yml
   - .github/pull_request_template.md
   - .github/ISSUE_TEMPLATE/bug_report.md
-last_reviewed: 2026-12-07
+  - CHANGELOG.md
+last_reviewed: 2026-12-09
 ---
 
 # CI/CD
@@ -41,11 +42,18 @@ Trigger: push of a tag matching `v*`. Permissions: `contents: read`, `packages: 
 ### Release procedure
 
 1. Make sure `main` is green.
-2. Bump `version` in `package.json` (and `package-lock.json`) through a normal PR (`chore(release): vX.Y.Z`).
-3. After the maintainer merges it, tag the merge commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. Check the *Release image* run and the package page on GitHub.
+2. Open a normal PR (`chore(release): vX.Y.Z`) that:
+   - renames `## [Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md) to `## [X.Y.Z] - YYYY-MM-DD`, adds a new empty
+     `## [Unreleased]` above it and updates the compare links at the bottom (for v1.0.0 the `[1.0.0]` section
+     already exists: replace its `TBD` with the release date);
+   - bumps `version` in `package.json` and `package-lock.json` (`npm version X.Y.Z --no-git-tag-version`).
+3. After the maintainer merges it, tag the merge commit and push the tag:
+   `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. The tag triggers `release.yml`, which publishes the image to GHCR; check the *Release image* run and the package
+   page on GitHub.
 
-Versioning follows SemVer: breaking API/config changes (`feat!:`/`BREAKING CHANGE:`) bump the major.
+Versioning follows SemVer: breaking API/config changes (`feat!:`/`BREAKING CHANGE:`) bump the major. Entries are
+added to the changelog's `[Unreleased]` section by the PRs that make the change ([CONTRIBUTING](../../CONTRIBUTING.md#changelog)).
 
 ## Dependabot (`.github/dependabot.yml`)
 

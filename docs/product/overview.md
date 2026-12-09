@@ -7,12 +7,12 @@ sources:
   - package.json
   - src/features/connections
   - src/features/playground
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 ---
 
 # Product overview
 
-RabbitMQ Flow (package `rabbitmq-flow`, version 2.0.0, MIT) is a **local RabbitMQ management tool with a
+RabbitMQ Flow (package `rabbitmq-flow`, version 1.0.0, MIT) is a **local RabbitMQ management tool with a
 playground**. You save connections to your brokers (stored encrypted), open one, and work on its vhost as an
 interactive canvas: inspect and change the topology, test routing, browse and republish messages, check the
 broker's health and compare environments. A collapsible **Playground** section keeps the simulated producers and
