@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [1.0.0] - TBD
+## [1.0.0] - 2026-12-09
 
 First public release. Behavior and limits of every feature: [Features](docs/product/features.md); known limitations:
 [security model](docs/security/security-model.md#known-limitations) and
