@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-10
+
 ### Changed
 
 - The Docker image no longer includes `sharp` and its `libvips` binaries (LGPL), which the app does not use; the
@@ -84,5 +86,6 @@ First public release. Behavior and limits of every feature: [Features](docs/prod
 - Viewers do not see the host, port, username, Management URL or TLS settings of saved connections
   (`GET /api/connections`).
 
-[Unreleased]: https://github.com/henriquemarioto/rabbitmq-flow/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/henriquemarioto/rabbitmq-flow/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/henriquemarioto/rabbitmq-flow/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/henriquemarioto/rabbitmq-flow/releases/tag/v1.0.0
