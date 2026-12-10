@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The Docker image no longer includes `sharp` and its `libvips` binaries (LGPL), which the app does not use; the
+  `linux/amd64` image is about 47 MB smaller (233 MB to 186 MB).
+
+### Fixed
+
+- The Docker image now includes the project license (`/app/LICENSE`) and the license notices of the third-party
+  packages, fonts and polyfills it distributes (`/app/THIRD_PARTY_NOTICES`). The 1.0.0 image does not have them.
+
 ## [1.0.0] - 2026-12-09
 
 First public release. Behavior and limits of every feature: [Features](docs/product/features.md); known limitations:

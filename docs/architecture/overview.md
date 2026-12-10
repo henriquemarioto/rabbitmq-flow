@@ -9,7 +9,7 @@ sources:
   - src/application/connections/active-connection-manager.ts
   - src/instrumentation.ts
   - src/proxy.ts
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-10
 ---
 
 # Architecture overview
@@ -197,8 +197,8 @@ src/
 └── proxy.ts             Per-request auth + CSRF (Next.js proxy)
 ```
 
-Outside `src/`: `e2e/` (Playwright), `scripts/` (media capture, docs check), `rabbitmq/` (demo broker config),
-`docs/`, Docker and CI files.
+Outside `src/`: `e2e/` (Playwright), `scripts/` (media capture, docs check, license notices, image check),
+`rabbitmq/` (demo broker config), `docs/`, Docker and CI files.
 
 ## Cross-cutting concerns
 

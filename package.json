@@ -13,6 +13,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "docs:check": "node scripts/check-docs.mts",
+    "licenses": "node scripts/third-party-notices.mts",
+    "image:check": "bash scripts/check-image.sh",
     "media": "node scripts/capture-media.mts"
   },
   "dependencies": {

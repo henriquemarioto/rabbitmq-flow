@@ -6,6 +6,9 @@ out
 next-env.d.ts
 coverage
 
+# Gerado no build da imagem (npm run licenses)
+/THIRD_PARTY_NOTICES
+
 # Segredos: nunca commite arquivos .env (use o .env.example como modelo)
 .env
 .env.*

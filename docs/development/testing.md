@@ -6,9 +6,10 @@ sources:
   - vitest.config.mts
   - playwright.config.ts
   - src/test
+  - scripts/third-party-notices.test.mts
   - e2e
   - src/server/http/secrets.test.ts
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-10
 ---
 
 # Testing
@@ -28,13 +29,15 @@ drive the real dashboard against a real RabbitMQ in an isolated vhost. CI runs b
 | UI model (`src/features/*/model`) | Unit tests | Graph building, queue roles, alerts, filter, connection form, message browser, code generator, palette, alert transitions |
 | Secrets | `src/server/http/secrets.test.ts` | A known password never appears in listings, test results, errors or audit entries |
 | i18n | Unit test comparing dictionaries | Same keys and placeholders in `en` and `pt` |
+| Scripts (`scripts`) | Unit tests of the pure parts of `third-party-notices.mts` | Which packages, fonts and license files the notices include |
 | User journeys | Playwright E2E | Real browser + server + broker |
 
 No coverage threshold is enforced; every behavior change and every protection must come with a test.
 
 ## Unit tests (Vitest)
 
-- Config: `vitest.config.mts` – files `src/**/*.test.ts`, environment `node`, alias `@` → `src`.
+- Config: `vitest.config.mts` – files `src/**/*.test.ts` and `scripts/**/*.test.mts`, environment `node`, alias
+  `@` → `src`.
 - Run: `npm test` (all), `npx vitest run src/domain/access` (a folder), `npx vitest` (watch).
 - Test names and comments are in Portuguese (project convention).
 
@@ -157,6 +160,17 @@ Point to another broker with `E2E_RABBITMQ_URL`, `E2E_RABBITMQ_MGMT_URL`, `E2E_R
 - Start each test from a clean state (`resetAll`) since scenarios are additive.
 - Select nodes by `data-id` (`queue:tasks-1`), dialogs by role; avoid CSS-module class names.
 - Use `locale: 'en-US'` assumptions (the config sets it) unless testing the language switch.
+
+## Docker image check
+
+`npm run image:check -- <image>` checks the contents of a built image; it needs Docker but no broker. CI runs it on
+every pull request ([CI/CD](../operations/ci-cd.md#image-check)). After changing the `Dockerfile`, `next.config.ts`,
+fonts or production dependencies, run it locally:
+
+```bash
+docker build -t rabbitmq-flow .
+npm run image:check -- rabbitmq-flow
+```
 
 ## Definition of done for tests
 

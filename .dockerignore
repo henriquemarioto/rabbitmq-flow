@@ -16,3 +16,5 @@ test-results
 playwright-report
 docs
 scripts
+!scripts/third-party-notices.mts
+!scripts/licenses
