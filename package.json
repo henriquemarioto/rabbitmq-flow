@@ -1,6 +1,6 @@
 {
   "name": "rabbitmq-flow",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Visual RabbitMQ dashboard: live topology, real-time messages and simulated producers/consumers",
   "license": "MIT",
