@@ -5,11 +5,12 @@ audience: contributors
 sources:
   - .github/workflows/ci.yml
   - .github/workflows/release.yml
+  - scripts/check-image.sh
   - .github/dependabot.yml
   - .github/pull_request_template.md
   - .github/ISSUE_TEMPLATE/bug_report.md
   - CHANGELOG.md
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-10
 ---
 
 # CI/CD
@@ -24,7 +25,7 @@ Triggers: `pull_request` (any branch) and `push` to `main`. Permissions: `conten
 | Job | Steps | Fails when |
 | --- | --- | --- |
 | `check` | Node 22 + npm cache → `npm ci` → `npm run lint` → `npm run typecheck` → `npm test` → `npm run docs:check` → `npm run build` | Lint error, type error, failing unit test, broken docs standard/link, build error |
-| `docker` | Buildx → build the Dockerfile (no push, GitHub Actions cache) | The image does not build |
+| `docker` | Buildx → build the Dockerfile (no push, GitHub Actions cache) → [image check](#image-check) | The image does not build (including the license notices) or fails the image check |
 | `e2e` | Service container `rabbitmq:4-management` (user `flow/flow`, health-checked) → `npm ci` → install Chromium → `npm run build` → `npm run e2e`; on failure uploads `playwright-report` and `test-results` (7 days) | Any Playwright test fails (1 retry on CI) |
 
 The E2E job uses a non-guest user because `guest` can only connect over loopback, and the runner reaches the
@@ -35,11 +36,26 @@ service container through the Docker network.
 Trigger: push of a tag matching `v*`. Permissions: `contents: read`, `packages: write`.
 
 1. QEMU + Buildx for multi-arch builds.
-2. Log in to `ghcr.io` with `GITHUB_TOKEN`.
-3. `docker/metadata-action` computes tags `X.Y.Z`, `X.Y` and `latest`.
-4. Build and push for `linux/amd64` and `linux/arm64`, with GitHub Actions cache.
+2. Build the `linux/amd64` image locally and run the [image check](#image-check); if it fails, nothing is published.
+3. Log in to `ghcr.io` with `GITHUB_TOKEN`.
+4. `docker/metadata-action` computes tags `X.Y.Z`, `X.Y` and `latest`.
+5. Build and push for `linux/amd64` and `linux/arm64`, with GitHub Actions cache.
 
-### Release procedure
+The script does not run on the `linux/arm64` image, but the Dockerfile build itself fails on every platform if
+`sharp`, `@img/*` or `libvips` reach the standalone output, or if the notices cannot be generated.
+
+## Image check
+
+`scripts/check-image.sh` (`npm run image:check -- <image>`) lists the files of a local image without running it, and
+fails when:
+
+- it contains `sharp`, `@img/*` or `libvips` files;
+- `/app/LICENSE` or `/app/THIRD_PARTY_NOTICES` is missing or empty.
+
+It does not check that the notices are complete. What they cover:
+[Deployment](deployment.md#license-notices).
+
+## Release procedure
 
 1. Make sure `main` is green.
 2. Open a normal PR (`chore(release): vX.Y.Z`) that:

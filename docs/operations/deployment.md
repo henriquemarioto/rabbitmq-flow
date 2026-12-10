@@ -4,13 +4,15 @@ description: How to run RabbitMQ Flow with Docker Compose, the published image, 
 audience: operators
 sources:
   - Dockerfile
+  - next.config.ts
+  - scripts/third-party-notices.mts
   - docker-compose.yml
   - docker-compose.external.yml
   - rabbitmq/rabbitmq.conf
   - .github/workflows/release.yml
   - src/server/boot.ts
   - src/infrastructure/persistence/state-migration.ts
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-10
 ---
 
 # Deployment
@@ -51,8 +53,7 @@ binding to `8080:3000` only when authentication (`AUTH_*`) or an authenticating 
 ### Published image
 
 Pushing a tag `vX.Y.Z` triggers `release.yml`, which pushes `ghcr.io/<owner>/<repo>` with tags `X.Y.Z`, `X.Y` and `latest`
-for `linux/amd64` and `linux/arm64`. Until the first tag is pushed there is no published image; build locally with
-`docker build -t rabbitmq-flow .`.
+for `linux/amd64` and `linux/arm64`. To build the image locally, run `docker build -t rabbitmq-flow .`.
 
 ```bash
 docker run -d --name rabbitmq-flow -p 127.0.0.1:8080:3000 \
@@ -73,11 +74,24 @@ saved by a previous container).
 | --- | --- |
 | Base | `node:22-alpine`, multi-stage (`deps` → `build` → `runtime`) |
 | Output | Next.js `standalone` server (`node server.js`) plus static assets |
+| License files | `/app/LICENSE` and `/app/THIRD_PARTY_NOTICES` ([License notices](#license-notices)) |
 | User | Non-root `app` (owns `/app/data`) |
 | Port | `3000` (`PORT`), host `0.0.0.0` |
 | Volume | `/app/data` (`DATA_DIR`): vault, generated key, `app-state.json`, state per connection and vhost |
 | Health check | `wget http://127.0.0.1:3000/api/health` every 30 s (start period 20 s) |
 | Signals | SIGTERM/SIGINT dispose the active session (flush its state, close AMQP) and flush the audit log before exiting |
+
+### License notices
+
+`/app/THIRD_PARTY_NOTICES` is generated while the image is built (`scripts/third-party-notices.mts`). It lists the
+production npm packages, the packages vendored inside Next.js, the fonts and the core-js polyfill, each with its
+license text. Packages that ship no license file are listed as such, with the data from their `package.json`.
+
+- The file does not cover the software of the base image (Node.js and Alpine packages).
+- The published `1.0.0` image has neither file.
+- `sharp` and `libvips` are left out of the image, so Next.js image optimization is disabled; the app does not use it.
+
+To read it: `docker run --rm --entrypoint cat <image> /app/THIRD_PARTY_NOTICES`.
 
 ## Kubernetes
 

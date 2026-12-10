@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   output: process.env.BUILD_STANDALONE === '1' ? 'standalone' : undefined,
   // amqplib usa APIs nativas do Node (net/tls) e não deve ser empacotado.
   serverExternalPackages: ['amqplib'],
+  // O app não usa next/image: sem otimização, o sharp e a libvips (LGPL) não precisam ir na imagem distribuída.
+  images: { unoptimized: true },
+  // `unoptimized` não altera o trace do servidor do Next, que inclui o sharp por conta própria; '**/*' cobre esse trace.
+  outputFileTracingExcludes: { '**/*': ['node_modules/sharp/**/*', 'node_modules/@img/**/*'] },
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {

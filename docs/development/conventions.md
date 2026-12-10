@@ -9,7 +9,7 @@ sources:
   - src/server/http/route-handler.ts
   - src/shared/api/schemas.ts
   - src/shared/api/http-client.ts
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-10
 ---
 
 # Coding conventions
@@ -94,7 +94,7 @@ See the [Security model](../security/security-model.md).
 | Functions, variables | `camelCase` | `assertCanDestroy`, `nextFreeRow` |
 | Constants | `UPPER_SNAKE_CASE` | `MOVE_LIMIT`, `DLX_POLICY_PREFIX` |
 | Hooks | `use-*.ts`, `useSomething` | `use-event-feed.ts` |
-| Tests | `*.test.ts` next to the code | `access-policy.test.ts` |
+| Tests | `*.test.ts` next to the code (`*.test.mts` in `scripts/`) | `access-policy.test.ts` |
 | i18n keys | `area.camelCase` | `inspector.removeQueue` |
 
 ## Comments and language

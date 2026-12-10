@@ -7,7 +7,7 @@ sources:
   - CONTRIBUTING.md
   - docker-compose.yml
   - .env.example
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-10
 ---
 
 # Getting started
@@ -57,9 +57,11 @@ scratch (saved connections are lost and the app treats existing resources as ext
 | `npm start` | Production server (after the build) |
 | `npm run lint` | ESLint (Next core-web-vitals + TypeScript, `consistent-type-imports`, no unused vars except `_`-prefixed) |
 | `npm run typecheck` | `tsc --noEmit` with strict settings |
-| `npm test` | Vitest unit tests (`src/**/*.test.ts`) |
+| `npm test` | Vitest unit tests (`src/**/*.test.ts`, `scripts/**/*.test.mts`) |
 | `npm run e2e` | Playwright tests (requires `npm run build` and the local broker) |
 | `npm run docs:check` | Validates docs front matter and relative links |
+| `npm run licenses` | Generates `THIRD_PARTY_NOTICES` from the installed packages (the image build runs the same script) |
+| `npm run image:check -- <image>` | Checks the license files and excluded packages of a local Docker image (requires Docker) |
 | `npm run media` | Regenerates `docs/images/*` (requires build, broker, Chromium, ffmpeg) |
 
 Before opening a PR: `npm run lint && npm run typecheck && npm test && npm run docs:check`, plus
@@ -71,7 +73,7 @@ Before opening a PR: `npm run lint && npm run typecheck && npm test && npm run d
 | --- | --- |
 | `src/` | Application code ([Architecture overview](../architecture/overview.md#source-tree)) |
 | `e2e/` | Playwright specs and support (env, vhost setup, dashboard helpers) |
-| `scripts/` | `capture-media.mts` (README images), `check-docs.mts` (docs standard) |
+| `scripts/` | `capture-media.mts` (README images), `check-docs.mts` (docs standard), `third-party-notices.mts` and `licenses/` (image license notices), `check-image.sh` (image check) |
 | `docs/` | This documentation and the README images |
 | `rabbitmq/rabbitmq.conf` | Demo broker settings (fast statistics, guest over the network) |
 | `.github/` | CI/release workflows, Dependabot, PR and issue templates |
@@ -80,7 +82,7 @@ Before opening a PR: `npm run lint && npm run typecheck && npm test && npm run d
 | `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY.md` | Agent guidance, contribution rules, security policy |
 
 Generated and ignored: `.next/`, `node_modules/`, `data/`, `.e2e-data/`, `test-results/`, `playwright-report/`,
-`graphify-out/`.
+`graphify-out/`, `THIRD_PARTY_NOTICES`.
 
 ## Exploring the code
 

@@ -33,8 +33,11 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: rabbitmq-flow:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - run: bash scripts/check-image.sh rabbitmq-flow:ci
 
   e2e:
     runs-on: ubuntu-latest
